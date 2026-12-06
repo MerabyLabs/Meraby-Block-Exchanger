@@ -52,7 +52,7 @@ Do not trust copies obtained from any other source. See [INSTALL](INSTALL.md) fo
 
 - Pick a blueprint on the left. The Convert button states how many blocks will change.
 - Every swap is checked against the SE1 block catalog: same footprint, a public block, and a known TypeId and subtype, including blocks whose subtype is empty (the default gatling gun, rocket launcher and turrets). A swap that would make the game drop or overlap a block is not offered.
-- Built-in categories after that check (SE1 1.210.014 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 21 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
+- Built-in categories after that check (SE1 1.211 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 31 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
 - **Convert** writes a new folder next to the original and refuses to replace a folder that already exists. **Undo last copy** removes that copy only if you have not changed it since.
 - After converting, MBX lists blocks it left alone: mod or unknown blocks the game may hide without their mods, and tool pairs skipped because the counterpart has another footprint.
 

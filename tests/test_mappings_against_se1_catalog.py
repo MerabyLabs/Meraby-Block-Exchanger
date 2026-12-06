@@ -19,7 +19,21 @@ CATEGORIES = {category.name: category for category in REGISTRY.list_categories()
 
 def test_catalog_is_the_versioned_baseline():
     catalog = baseline_catalog()
-    assert len(catalog.definitions) == 1503
+    assert len(catalog.definitions) == 1576
+
+
+def test_dlc_pairs_turn_dlc_blocks_into_base_game_blocks():
+    """A source must need a DLC and its target must not; otherwise the swap does nothing useful."""
+    catalog = baseline_catalog()
+    by_subtype: dict[str, list] = {}
+    for definition in catalog.definitions.values():
+        by_subtype.setdefault(definition.subtype_id, []).append(definition)
+    for source, target in CATEGORIES["dlc_substitution"].pairs.items():
+        target_subtype = target.split("/", 1)[1] if "/" in target else target
+        target_type = target.split("/", 1)[0] if "/" in target else None
+        assert any(d.dlc for d in by_subtype[source]), source
+        targets = [d for d in by_subtype[target_subtype] if target_type in (None, d.type_id)]
+        assert targets and not any(d.dlc for d in targets), target
 
 
 @pytest.mark.parametrize("name", sorted(CATEGORIES))

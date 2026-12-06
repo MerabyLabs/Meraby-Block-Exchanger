@@ -11,10 +11,8 @@ DLC_TO_BASE_PAIRS = {
     "LargeBlockBatteryReskinOffset": "LargeBlockBatteryBlock",
     "SmallBlockBatteryReskin": "SmallBlockBatteryBlock",
     "LargeBlockModularBridgeCockpit": "LargeBlockCockpit",
-    "OpenCockpitLarge": "LargeBlockCockpit",
-    "OpenCockpitSmall": "SmallBlockCockpit",
-    "BuggyCockpit": "SmallBlockCockpit",
-    "RoverCockpit": "SmallBlockCockpit",
+    # Open Cockpit and Rover Cockpit are base-game blocks, so they stay as they are.
+    "BuggyCockpit": "RoverCockpit",
     # Default turret definitions deliberately use empty subtypes.
     "LargeGatlingTurretReskin": "LargeGatlingTurret/",
     "LargeMissileTurretReskin": "LargeMissileTurret/",
@@ -32,6 +30,18 @@ DLC_TO_BASE_PAIRS = {
     "LargeBlockLargeAtmosphericThrustSciFi": "LargeBlockLargeAtmosphericThrust",
     "SmallBlockSmallAtmosphericThrustSciFi": "SmallBlockSmallAtmosphericThrust",
     "SmallBlockLargeAtmosphericThrustSciFi": "SmallBlockLargeAtmosphericThrust",
+    # Warfare 3 (1.211) "Type 2" variants: same type and footprint as the base block.
+    "AutoCannonTurretType2": "AutoCannonTurret",
+    "LargeBlockMediumCalibreTurretType2": "LargeBlockMediumCalibreTurret",
+    "SmallBlockMediumCalibreTurretType2": "SmallBlockMediumCalibreTurret",
+    "LargeCalibreTurretType2": "LargeCalibreTurret",
+    "LargeBlockLaserAntennaType2": "LargeBlockLaserAntenna",
+    "SmallBlockLaserAntennaType2": "SmallBlockLaserAntenna",
+    "SmallBlockAutocannonType2": "SmallBlockAutocannon",
+    "LargeBlockLargeCalibreGunType2": "LargeBlockLargeCalibreGun",
+    "SmallBlockMediumCalibreGunType2": "SmallBlockMediumCalibreGun",
+    "LargeWarheadType2": "LargeWarhead",
+    "SmallWarheadType2": "SmallWarhead",
 }
 
 

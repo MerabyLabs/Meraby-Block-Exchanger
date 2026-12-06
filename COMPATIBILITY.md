@@ -5,10 +5,11 @@ blocked by `release_acceptance.json` until the required live checks have evidenc
 
 ## Space Engineers 1
 
-The catalog baseline is the installed **1.210.014 / Steam build 24675677**.
-`data/se1_catalog.json` contains 1,503 block definitions plus component metadata
-derived from that installation. Game models, textures, and binaries are not bundled.
-See the official [1.210 Prosperity announcement](https://support.keenswh.com/spaceengineers/pc/announcement/update-1-210-prosperity).
+The catalog baseline is an installed **1.211** (Warfare 3) client, exported on
+2026-12-06 with `tools/build_se1_catalog.py`. `data/se1_catalog.json` contains
+1,576 block definitions plus component metadata derived from that installation:
+the 1,503 of 1.210.014 with none removed and no footprint changed, plus 73 new ones.
+Game models, textures, and binaries are not bundled.
 
 Conversion uses object-builder type **and** subtype. An empty subtype is valid for
 some default weapons; it is not an unknown armor block. Mappings are checked against

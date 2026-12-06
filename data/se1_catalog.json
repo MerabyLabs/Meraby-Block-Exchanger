@@ -1,9 +1,9 @@
 {
   "schema": 3,
   "game": "Space Engineers 1",
-  "version": "1.210.014",
-  "steam_build": "24675677",
-  "definition_sha256": "01811cbbd1307da68dc48815b0aac0abf55413559c99d673610b6dad8a09c8a7",
+  "version": "1.211",
+  "steam_build": "unknown",
+  "definition_sha256": "0aefd3af3de92d4d0cad07417751f83dd598a18dbcda0467a711eb3e89e7766b",
   "component_masses": {
     "Construction": 8.0,
     "MetalGrid": 6.0,
@@ -23,7 +23,7 @@
     "Medical": 150.0,
     "RadioCommunication": 8.0,
     "Detector": 5.0,
-    "Explosives": 2.0,
+    "Explosives": 1.15,
     "SolarCell": 6.0,
     "PowerCell": 25.0,
     "Canvas": 15.0,
@@ -1618,6 +1618,31 @@
     },
     {
       "type_id": "Cockpit",
+      "subtype_id": "FighterCockpitType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 3,
+      "size_z": 5,
+      "pcu": 100,
+      "components": {
+        "Construction": 20,
+        "Motor": 1,
+        "SteelPlate": 20,
+        "MetalGrid": 5,
+        "InteriorPlate": 10,
+        "Display": 4,
+        "Computer": 20,
+        "BulletproofGlass": 40
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Cockpit",
       "subtype_id": "LargeBlockBathroom",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -1657,6 +1682,30 @@
       },
       "dlc": [
         "DecorativeBlocks"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Cockpit",
+      "subtype_id": "LargeBlockCaptainChair",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 15,
+      "components": {
+        "InteriorPlate": 20,
+        "Construction": 20,
+        "Motor": 1,
+        "Computer": 20,
+        "Display": 1
+      },
+      "dlc": [
+        "Warfare3",
+        "Warfare2",
+        "Warfare1"
       ],
       "public": true
     },
@@ -1923,6 +1972,63 @@
       },
       "dlc": [
         "DecorativeBlocks3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Cockpit",
+      "subtype_id": "LargeBlockJumpSeat",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 15,
+      "components": {
+        "InteriorPlate": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Cockpit",
+      "subtype_id": "LargeBlockJumpSeatL",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 15,
+      "components": {
+        "InteriorPlate": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Cockpit",
+      "subtype_id": "LargeBlockJumpSeatR",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 15,
+      "components": {
+        "InteriorPlate": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "Warfare3"
       ],
       "public": true
     },
@@ -2340,6 +2446,25 @@
         "BulletproofGlass": 40
       },
       "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "Cockpit",
+      "subtype_id": "SmallBlockJumpSeat",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 2,
+      "size_y": 3,
+      "size_z": 2,
+      "pcu": 15,
+      "components": {
+        "InteriorPlate": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
       "public": true
     },
     {
@@ -2831,6 +2956,25 @@
     },
     {
       "type_id": "ConveyorConnector",
+      "subtype_id": "ConveyorTube3X",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 3,
+      "size_z": 1,
+      "pcu": 10,
+      "components": {
+        "InteriorPlate": 42,
+        "Construction": 60,
+        "SmallTube": 36,
+        "Motor": 18
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
       "subtype_id": "ConveyorTubeCurved",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -2889,6 +3033,26 @@
     },
     {
       "type_id": "ConveyorConnector",
+      "subtype_id": "ConveyorTubeDuct3X",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 3,
+      "size_z": 1,
+      "pcu": 10,
+      "components": {
+        "SteelPlate": 75,
+        "InteriorPlate": 42,
+        "Construction": 60,
+        "SmallTube": 36,
+        "Motor": 18
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
       "subtype_id": "ConveyorTubeDuctCurved",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -2922,6 +3086,25 @@
         "InteriorPlate": 1,
         "Motor": 1,
         "Construction": 1
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
+      "subtype_id": "ConveyorTubeDuctSmall3X",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 3,
+      "pcu": 10,
+      "components": {
+        "SteelPlate": 6,
+        "InteriorPlate": 3,
+        "Motor": 3,
+        "Construction": 3
       },
       "dlc": [],
       "public": true
@@ -2978,6 +3161,24 @@
         "InteriorPlate": 1,
         "Motor": 1,
         "Construction": 1
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
+      "subtype_id": "ConveyorTubeSmall3X",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 3,
+      "pcu": 10,
+      "components": {
+        "InteriorPlate": 3,
+        "Motor": 3,
+        "Construction": 3
       },
       "dlc": [],
       "public": true
@@ -3044,6 +3245,27 @@
     },
     {
       "type_id": "ConveyorConnector",
+      "subtype_id": "LargeBlockConveyorPipeEnd3X",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 3,
+      "size_z": 1,
+      "pcu": 10,
+      "components": {
+        "InteriorPlate": 42,
+        "Construction": 60,
+        "SmallTube": 36,
+        "Motor": 18
+      },
+      "dlc": [
+        "HeavyIndustry"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
       "subtype_id": "LargeBlockConveyorPipeFlange",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -3065,6 +3287,27 @@
     },
     {
       "type_id": "ConveyorConnector",
+      "subtype_id": "LargeBlockConveyorPipeFlange3X",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 3,
+      "size_z": 1,
+      "pcu": 10,
+      "components": {
+        "InteriorPlate": 42,
+        "Construction": 60,
+        "SmallTube": 36,
+        "Motor": 18
+      },
+      "dlc": [
+        "HeavyIndustry"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
       "subtype_id": "LargeBlockConveyorPipeSeamless",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -3078,6 +3321,27 @@
         "Construction": 20,
         "SmallTube": 12,
         "Motor": 6
+      },
+      "dlc": [
+        "HeavyIndustry"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "ConveyorConnector",
+      "subtype_id": "LargeBlockConveyorPipeSeamless3X",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 3,
+      "size_z": 1,
+      "pcu": 10,
+      "components": {
+        "InteriorPlate": 42,
+        "Construction": 60,
+        "SmallTube": 36,
+        "Motor": 18
       },
       "dlc": [
         "HeavyIndustry"
@@ -3623,7 +3887,102 @@
       "pcu": 1,
       "components": {
         "Girder": 1,
+        "Construction": 3
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowCrossed",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 2,
         "Construction": 4
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowCrossedFace",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 2,
+        "Construction": 4
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowCrossedFaceInv",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 2,
+        "Construction": 4
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowCrossedSide",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 2,
+        "Construction": 4
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowCrossedSlope",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 3,
+        "Construction": 6
       },
       "dlc": [
         "ScrapRace"
@@ -3642,7 +4001,26 @@
       "pcu": 1,
       "components": {
         "Girder": 1,
-        "Construction": 4
+        "Construction": 3
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowFaceInv",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 1,
+        "Construction": 3
       },
       "dlc": [
         "ScrapRace"
@@ -3661,7 +4039,26 @@
       "pcu": 1,
       "components": {
         "Girder": 1,
-        "Construction": 4
+        "Construction": 3
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "BarredWindowSideInv",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 1,
+        "Construction": 3
       },
       "dlc": [
         "ScrapRace"
@@ -3679,7 +4076,7 @@
       "size_z": 1,
       "pcu": 1,
       "components": {
-        "Girder": 1,
+        "Girder": 2,
         "Construction": 4
       },
       "dlc": [
@@ -5838,6 +6235,272 @@
         "SteelPlate": 3
       },
       "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindow",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 20,
+        "Construction": 30
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindow1x2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 2,
+      "pcu": 1,
+      "components": {
+        "Girder": 40,
+        "Construction": 60
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossed",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 30,
+        "Construction": 40
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossed1x2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 2,
+      "pcu": 1,
+      "components": {
+        "Girder": 60,
+        "Construction": 80
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossedFace",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 20,
+        "Construction": 30
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossedFaceInv",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 20,
+        "Construction": 30
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossedSide",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossedSideInv",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowCrossedSlope",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 40,
+        "Construction": 50
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowFace",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 15,
+        "Construction": 23
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowFaceInv",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 15,
+        "Construction": 23
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowSide",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 15,
+        "Construction": 15
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowSideInv",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 15,
+        "Construction": 15
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBarredWindowSlope",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "Girder": 25,
+        "Construction": 40
+      },
+      "dlc": [
+        "ScrapRace"
+      ],
       "public": true
     },
     {
@@ -8015,6 +8678,139 @@
       },
       "dlc": [
         "Signal"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntake2x1SlopeBase",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 16,
+        "Construction": 15
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntake2x1SlopeTip",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 6,
+        "Construction": 5
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntakeCorner",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Corner",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 10,
+        "Construction": 10
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntakeCube",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 20,
+        "Construction": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntakeHalf",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 10,
+        "Construction": 10
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntakeHalf2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 10,
+        "Construction": 10
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "LargeBlockIntakeHalfCorner",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "HalfCorner",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 4,
+        "Construction": 4
+      },
+      "dlc": [
+        "Warfare3"
       ],
       "public": true
     },
@@ -13935,6 +14731,139 @@
     },
     {
       "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntake2x1SlopeBase",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 2
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntake2x1SlopeTip",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Slope",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntakeCorner",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Corner",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntakeCube",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 2
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntakeHalf",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntakeHalf2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
+      "subtype_id": "SmallBlockIntakeHalfCorner",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "HalfCorner",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 1,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "CubeBlock",
       "subtype_id": "SmallBlockKitchenCoffeeMachine",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -17736,6 +18665,52 @@
     },
     {
       "type_id": "Door",
+      "subtype_id": "LargeBlockBrigDoorA",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 115,
+      "components": {
+        "Girder": 20,
+        "SteelPlate": 10,
+        "Construction": 30,
+        "Motor": 2,
+        "Display": 1,
+        "Computer": 2
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Door",
+      "subtype_id": "LargeBlockBrigDoorB",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 115,
+      "components": {
+        "Girder": 20,
+        "SteelPlate": 10,
+        "Construction": 30,
+        "Motor": 2,
+        "Display": 1,
+        "Computer": 2
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Door",
       "subtype_id": "LargeBlockCentredDoor",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -19065,6 +20040,48 @@
     },
     {
       "type_id": "FunctionalBlock",
+      "subtype_id": "LargeBlockPrototechMicroEmitter",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 50,
+      "components": {
+        "PrototechPanel": 50,
+        "Construction": 20,
+        "Superconductor": 20,
+        "PrototechCircuitry": 5,
+        "PrototechCapacitor": 10,
+        "MetalGrid": 10,
+        "Computer": 20
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "FunctionalBlock",
+      "subtype_id": "LargeBlockSeparationCharge",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 50,
+      "components": {
+        "SteelPlate": 10,
+        "LargeTube": 10,
+        "Motor": 2,
+        "Computer": 1,
+        "Explosives": 4
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "FunctionalBlock",
       "subtype_id": "ServicesTerminal",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -19081,6 +20098,48 @@
         "Motor": 2,
         "Computer": 8,
         "Display": 4
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "FunctionalBlock",
+      "subtype_id": "SmallBlockPrototechMicroEmitter",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 3,
+      "size_z": 3,
+      "pcu": 50,
+      "components": {
+        "PrototechPanel": 20,
+        "Construction": 4,
+        "Superconductor": 4,
+        "PrototechCircuitry": 2,
+        "PrototechCapacitor": 4,
+        "MetalGrid": 2,
+        "Computer": 4
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "FunctionalBlock",
+      "subtype_id": "SmallBlockSeparationCharge",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 50,
+      "components": {
+        "SteelPlate": 2,
+        "LargeTube": 1,
+        "Motor": 1,
+        "Computer": 1,
+        "Explosives": 1
       },
       "dlc": [],
       "public": true
@@ -20651,6 +21710,29 @@
     },
     {
       "type_id": "LargeGatlingTurret",
+      "subtype_id": "AutoCannonTurretType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 5,
+      "size_y": 4,
+      "size_z": 5,
+      "pcu": 225,
+      "components": {
+        "SteelPlate": 20,
+        "Construction": 40,
+        "MetalGrid": 6,
+        "SmallTube": 4,
+        "Motor": 4,
+        "Computer": 10
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "LargeGatlingTurret",
       "subtype_id": "LargeGatlingTurretReskin",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -20760,6 +21842,29 @@
     },
     {
       "type_id": "LargeMissileTurret",
+      "subtype_id": "LargeBlockMediumCalibreTurretType2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 2,
+      "size_z": 3,
+      "pcu": 275,
+      "components": {
+        "SteelPlate": 300,
+        "Construction": 280,
+        "MetalGrid": 30,
+        "LargeTube": 30,
+        "Motor": 20,
+        "Computer": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "LargeMissileTurret",
       "subtype_id": "LargeCalibreTurret",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -20777,6 +21882,29 @@
         "Computer": 20
       },
       "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "LargeMissileTurret",
+      "subtype_id": "LargeCalibreTurretType2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 3,
+      "size_z": 3,
+      "pcu": 275,
+      "components": {
+        "SteelPlate": 450,
+        "Construction": 400,
+        "MetalGrid": 50,
+        "LargeTube": 40,
+        "Motor": 30,
+        "Computer": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
       "public": true
     },
     {
@@ -20821,6 +21949,29 @@
         "Computer": 20
       },
       "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "LargeMissileTurret",
+      "subtype_id": "SmallBlockMediumCalibreTurretType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 7,
+      "size_y": 5,
+      "size_z": 7,
+      "pcu": 275,
+      "components": {
+        "SteelPlate": 50,
+        "Construction": 100,
+        "MetalGrid": 10,
+        "LargeTube": 6,
+        "Motor": 10,
+        "Computer": 20
+      },
+      "dlc": [
+        "Warfare3"
+      ],
       "public": true
     },
     {
@@ -20892,6 +22043,31 @@
     },
     {
       "type_id": "LaserAntenna",
+      "subtype_id": "LargeBlockLaserAntennaType2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 2,
+      "size_z": 1,
+      "pcu": 100,
+      "components": {
+        "SteelPlate": 50,
+        "Construction": 40,
+        "Motor": 16,
+        "Detector": 30,
+        "RadioCommunication": 20,
+        "Superconductor": 100,
+        "Computer": 50,
+        "BulletproofGlass": 4
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "LaserAntenna",
       "subtype_id": "SmallBlockLaserAntenna",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -20902,15 +22078,40 @@
       "pcu": 100,
       "components": {
         "SteelPlate": 10,
-        "SmallTube": 10,
         "Construction": 10,
         "Motor": 5,
+        "Detector": 5,
         "RadioCommunication": 5,
         "Superconductor": 10,
         "Computer": 30,
         "BulletproofGlass": 2
       },
       "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "LaserAntenna",
+      "subtype_id": "SmallBlockLaserAntennaType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 3,
+      "size_z": 3,
+      "pcu": 100,
+      "components": {
+        "SteelPlate": 10,
+        "Construction": 10,
+        "Motor": 5,
+        "Detector": 5,
+        "RadioCommunication": 5,
+        "Superconductor": 10,
+        "Computer": 30,
+        "BulletproofGlass": 2
+      },
+      "dlc": [
+        "Warfare3"
+      ],
       "public": true
     },
     {
@@ -23026,8 +24227,9 @@
         "PrototechPanel": 150,
         "Construction": 40,
         "PrototechCircuitry": 10,
-        "LargeTube": 10,
         "PrototechMachinery": 10,
+        "LargeTube": 10,
+        "MetalGrid": 10,
         "Computer": 20
       },
       "dlc": [],
@@ -24937,7 +26139,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 4,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 4,
         "Construction": 1,
@@ -24958,7 +26160,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 5,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 6,
         "Construction": 2,
@@ -24972,6 +26174,29 @@
     },
     {
       "type_id": "SmallGatlingGun",
+      "subtype_id": "SmallBlockAutocannonType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 5,
+      "pcu": 70,
+      "components": {
+        "SteelPlate": 6,
+        "Construction": 2,
+        "MetalGrid": 2,
+        "SmallTube": 2,
+        "Motor": 1,
+        "Computer": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "SmallGatlingGun",
       "subtype_id": "SmallGatlingGunWarfare2",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -24979,7 +26204,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 4,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 4,
         "Construction": 1,
@@ -25002,7 +26227,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 4,
-      "pcu": 425,
+      "pcu": 320,
       "components": {
         "SteelPlate": 4,
         "Construction": 2,
@@ -25023,13 +26248,56 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 4,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 250,
         "Construction": 20,
         "MetalGrid": 20,
         "LargeTube": 20,
         "Computer": 5
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "SmallMissileLauncher",
+      "subtype_id": "LargeBlockLargeCalibreGunType2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 4,
+      "pcu": 70,
+      "components": {
+        "SteelPlate": 250,
+        "Construction": 20,
+        "MetalGrid": 20,
+        "LargeTube": 20,
+        "Computer": 5
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "SmallMissileLauncher",
+      "subtype_id": "LargeBlockTorpedoLauncher",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 2,
+      "size_z": 3,
+      "pcu": 70,
+      "components": {
+        "SteelPlate": 300,
+        "Construction": 100,
+        "MetalGrid": 50,
+        "LargeTube": 40,
+        "Motor": 10,
+        "Computer": 20
       },
       "dlc": [],
       "public": true
@@ -25043,7 +26311,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 1,
-      "pcu": 150,
+      "pcu": 135,
       "components": {
         "SteelPlate": 20,
         "Construction": 10,
@@ -25055,6 +26323,27 @@
     },
     {
       "type_id": "SmallMissileLauncher",
+      "subtype_id": "LargeInsetFlareLauncher",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 135,
+      "components": {
+        "SteelPlate": 20,
+        "Construction": 10,
+        "LargeTube": 10,
+        "Computer": 4
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "SmallMissileLauncher",
       "subtype_id": "LargeMissileLauncher",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -25062,7 +26351,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 2,
-      "pcu": 825,
+      "pcu": 620,
       "components": {
         "SteelPlate": 35,
         "Construction": 8,
@@ -25076,6 +26365,27 @@
     },
     {
       "type_id": "SmallMissileLauncher",
+      "subtype_id": "SmallBlockTorpedoLauncher",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 2,
+      "size_y": 2,
+      "size_z": 10,
+      "pcu": 70,
+      "components": {
+        "SteelPlate": 30,
+        "Construction": 20,
+        "MetalGrid": 5,
+        "LargeTube": 5,
+        "Motor": 2,
+        "Computer": 10
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "SmallMissileLauncher",
       "subtype_id": "SmallFlareLauncher",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -25083,7 +26393,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 1,
-      "pcu": 150,
+      "pcu": 135,
       "components": {
         "SteelPlate": 2,
         "Construction": 1,
@@ -25095,6 +26405,27 @@
     },
     {
       "type_id": "SmallMissileLauncher",
+      "subtype_id": "SmallInsetFlareLauncher",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 135,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 1,
+        "LargeTube": 3,
+        "Computer": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "SmallMissileLauncher",
       "subtype_id": "SmallMissileLauncherWarfare2",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -25102,7 +26433,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 4,
-      "pcu": 425,
+      "pcu": 320,
       "components": {
         "SteelPlate": 4,
         "Construction": 2,
@@ -25125,7 +26456,7 @@
       "size_x": 1,
       "size_y": 2,
       "size_z": 8,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 350,
         "Construction": 150,
@@ -25146,7 +26477,7 @@
       "size_x": 1,
       "size_y": 1,
       "size_z": 9,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 25,
         "Construction": 10,
@@ -25159,6 +26490,28 @@
     },
     {
       "type_id": "SmallMissileLauncherReload",
+      "subtype_id": "SmallBlockMediumCalibreGunType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 9,
+      "pcu": 70,
+      "components": {
+        "SteelPlate": 25,
+        "Construction": 10,
+        "MetalGrid": 5,
+        "LargeTube": 10,
+        "Computer": 1
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "SmallMissileLauncherReload",
       "subtype_id": "SmallRailgun",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -25166,7 +26519,7 @@
       "size_x": 1,
       "size_y": 2,
       "size_z": 8,
-      "pcu": 80,
+      "pcu": 70,
       "components": {
         "SteelPlate": 25,
         "Construction": 20,
@@ -25187,7 +26540,7 @@
       "size_x": 1,
       "size_y": 3,
       "size_z": 3,
-      "pcu": 425,
+      "pcu": 320,
       "components": {
         "SmallTube": 50,
         "InteriorPlate": 50,
@@ -26632,6 +27985,26 @@
     },
     {
       "type_id": "Thrust",
+      "subtype_id": "LargeBlockLargeFlatAtmosphericThrustRound",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 3,
+      "size_z": 2,
+      "pcu": 12,
+      "components": {
+        "SteelPlate": 90,
+        "Construction": 25,
+        "LargeTube": 20,
+        "MetalGrid": 15,
+        "Motor": 400
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "Thrust",
       "subtype_id": "LargeBlockLargeHydrogenThrust",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -26858,6 +28231,26 @@
     },
     {
       "type_id": "Thrust",
+      "subtype_id": "LargeBlockSmallFlatAtmosphericThrustRound",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 12,
+      "components": {
+        "SteelPlate": 15,
+        "Construction": 20,
+        "LargeTube": 3,
+        "MetalGrid": 3,
+        "Motor": 30
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "Thrust",
       "subtype_id": "LargeBlockSmallHydrogenThrust",
       "cube_size": "Large",
       "block_topology": "TriangleMesh",
@@ -27043,6 +28436,26 @@
     {
       "type_id": "Thrust",
       "subtype_id": "SmallBlockLargeFlatAtmosphericThrustDShape",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 3,
+      "size_y": 3,
+      "size_z": 2,
+      "pcu": 12,
+      "components": {
+        "SteelPlate": 8,
+        "Construction": 14,
+        "LargeTube": 2,
+        "MetalGrid": 3,
+        "Motor": 30
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "Thrust",
+      "subtype_id": "SmallBlockLargeFlatAtmosphericThrustRound",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
       "cube_topology": "Box",
@@ -27269,6 +28682,26 @@
     {
       "type_id": "Thrust",
       "subtype_id": "SmallBlockSmallFlatAtmosphericThrustDShape",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 12,
+      "components": {
+        "SteelPlate": 2,
+        "Construction": 11,
+        "LargeTube": 1,
+        "MetalGrid": 1,
+        "Motor": 6
+      },
+      "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "Thrust",
+      "subtype_id": "SmallBlockSmallFlatAtmosphericThrustRound",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
       "cube_topology": "Box",
@@ -27756,6 +29189,29 @@
     },
     {
       "type_id": "Warhead",
+      "subtype_id": "LargeWarheadType2",
+      "cube_size": "Large",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 100,
+      "components": {
+        "SteelPlate": 20,
+        "Girder": 24,
+        "Construction": 12,
+        "SmallTube": 12,
+        "Computer": 2,
+        "Explosives": 6
+      },
+      "dlc": [
+        "Warfare3"
+      ],
+      "public": true
+    },
+    {
+      "type_id": "Warhead",
       "subtype_id": "SmallExplosiveBarrel",
       "cube_size": "Small",
       "block_topology": "TriangleMesh",
@@ -27796,6 +29252,29 @@
         "Explosives": 2
       },
       "dlc": [],
+      "public": true
+    },
+    {
+      "type_id": "Warhead",
+      "subtype_id": "SmallWarheadType2",
+      "cube_size": "Small",
+      "block_topology": "TriangleMesh",
+      "cube_topology": "Box",
+      "size_x": 1,
+      "size_y": 1,
+      "size_z": 1,
+      "pcu": 50,
+      "components": {
+        "SteelPlate": 4,
+        "Girder": 1,
+        "Construction": 1,
+        "SmallTube": 2,
+        "Computer": 1,
+        "Explosives": 2
+      },
+      "dlc": [
+        "Warfare3"
+      ],
       "public": true
     },
     {
