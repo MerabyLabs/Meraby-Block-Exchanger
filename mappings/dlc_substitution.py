@@ -45,10 +45,21 @@ DLC_TO_BASE_PAIRS = {
 }
 
 
+def dlc_free_pairs() -> dict:
+    """Pairs generated from the game's variant groups, with the hand-written table on top."""
+    from se_assets.compatibility import baseline_catalog
+    from se_assets.dlc_free import generated_dlc_pairs
+
+    pairs = generated_dlc_pairs(baseline_catalog())
+    pairs.update(DLC_TO_BASE_PAIRS)
+    return pairs
+
+
 def get_category() -> MappingCategory:
     return MappingCategory(
         name="dlc_substitution",
-        description="Validated DLC alternatives; blocks without a safe counterpart stay unchanged.",
-        pairs=DLC_TO_BASE_PAIRS, enabled_by_default=False,
+        description=("Make DLC-free: swap DLC blocks for the same-size base-game variant; "
+                     "blocks without one stay unchanged and are listed."),
+        pairs=dlc_free_pairs(), enabled_by_default=False,
         tags=("utility", "vanilla", "dlc"),
     )

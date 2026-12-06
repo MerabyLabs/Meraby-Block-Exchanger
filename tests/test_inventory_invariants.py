@@ -60,7 +60,7 @@ def test_registered_pairs_match_the_se1_catalog():
     counts = {category.name: len(category.pairs) for category in registry.list_categories()}
     assert counts == {
         "armor": 116,
-        "dlc_substitution": 31,
+        "dlc_substitution": 178,
         "functional": 0,
         "prototech": 1,
         "thrusters": 0,

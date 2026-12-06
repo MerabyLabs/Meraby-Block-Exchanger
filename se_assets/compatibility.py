@@ -13,10 +13,56 @@ from se_assets.block_identity import BlockIdentity, normalize_type
 from se_assets.cube_catalog import BlockDefinition, CubeBlockCatalog
 
 
+def local_catalog_path() -> Path:
+    """Block data the player refreshed from their own game (Tools menu)."""
+    from resource_paths import user_data_dir
+    return user_data_dir() / "se1_catalog.json"
+
+
+def _keys(payload: dict) -> set:
+    return {(d["type_id"], d["subtype_id"]) for d in payload.get("definitions", [])}
+
+
+@lru_cache(maxsize=1)
+def catalog_payload() -> dict:
+    """The shipped snapshot, or the player's refreshed one when it knows every shipped block."""
+    shipped = json.loads(resource_path("data", "se1_catalog.json").read_text(encoding="utf-8"))
+    if os.getenv("SEBX_SE1_CATALOG") == "baseline":
+        return shipped
+    try:
+        local = json.loads(local_catalog_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return shipped
+    if local.get("schema") == shipped.get("schema") and _keys(shipped) <= _keys(local):
+        return local
+    return shipped
+
+
+def reset_catalog_caches() -> None:
+    from se_assets.dlc_free import variant_groups
+    catalog_payload.cache_clear()
+    baseline_catalog.cache_clear()
+    variant_groups.cache_clear()
+
+
+def unknown_installed_blocks(installed: CubeBlockCatalog) -> int:
+    """Blocks in the player's game that the block data in use does not list."""
+    known = {f"{t}/{s}" for t, s in _keys(catalog_payload())}
+    return sum(1 for key, d in installed.definitions.items() if d.public and key not in known)
+
+
+def refresh_local_catalog(install: Path) -> int:
+    """Re-export block data from the installed game for this player. Returns the definition count."""
+    from datetime import date
+    from se_assets.catalog_export import build
+    payload = build(Path(install), local_catalog_path(), f"installed (refreshed {date.today().isoformat()})", "unknown")
+    reset_catalog_caches()
+    return len(payload["definitions"])
+
+
 @lru_cache(maxsize=1)
 def baseline_catalog() -> CubeBlockCatalog:
-    path = resource_path("data", "se1_catalog.json")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = catalog_payload()
     catalog = CubeBlockCatalog()
     catalog.fingerprint = payload["definition_sha256"]
     for item in payload["definitions"]:

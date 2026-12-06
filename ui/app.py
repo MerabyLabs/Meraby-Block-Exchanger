@@ -108,7 +108,11 @@ class TacticalCommandCenter(ctk.CTk):
             reverse=False,
         )
         self.converter = self._build_converter()
-        self.analytics_engine = BlueprintAnalyticsEngine()
+        self.analytics_engine = BlueprintAnalyticsEngine(
+            assembler_efficiency=self.settings.assembler_efficiency,
+            pcu_limit=self.settings.pcu_limit,
+            block_limit=self.settings.block_limit,
+        )
         self.update_checker = UpdateChecker(cache_hours=self.settings.cache_hours)
 
         self.selected_blueprint: Optional[BlueprintInfo] = None
@@ -242,6 +246,7 @@ class TacticalCommandCenter(ctk.CTk):
             on_need_tab_data=self._fill_hidden_preview_tabs,
             on_validate_se2=self.validate_se2_blueprint,
             on_toast=lambda msg, level="info": self.toasts.toast(msg, level=level),
+            on_edit_limits=self.edit_server_limits,
         )
         self.preview_panel.grid(row=0, column=1, sticky="nsew", padx=3)
 
@@ -288,11 +293,13 @@ class TacticalCommandCenter(ctk.CTk):
             command=self.survival_sanity_blueprint,
         )
         tools_menu.add_command(label="Upgrade to Prototech", command=self.upgrade_prototech_blueprint)
+        tools_menu.add_command(label="Make DLC-free copy", command=self.make_dlc_free_blueprint)
+        tools_menu.add_command(label="Refresh block data from game", command=self.refresh_block_data)
         tools_menu.add_separator()
         tools_menu.add_command(label="Harden armor around cores…", command=self.harden_active_armor)
         tools_menu.add_command(label="Lightweight outer hull…", command=self.lightweight_active_armor)
-        tools_menu.add_command(label="Export native SE2 armor blueprint…", command=self.export_se2_blueprint)
-        tools_menu.add_command(label="Import native SE2 armor blueprint…", command=self.import_se2_blueprint)
+        tools_menu.add_command(label="Export SE2 armor blueprint (experimental)…", command=self.export_se2_blueprint)
+        tools_menu.add_command(label="Import SE2 armor blueprint (experimental)…", command=self.import_se2_blueprint)
         menubar.add_cascade(label="Tools", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -303,6 +310,7 @@ class TacticalCommandCenter(ctk.CTk):
             command=self._toggle_auto_update_checks,
         )
         help_menu.add_separator()
+        help_menu.add_command(label="Move a whole ship to SE2…", command=self.show_se2_transfer_help)
         help_menu.add_command(label="View Changelog", command=self.show_changelog_window)
         help_menu.add_command(label="Discord", command=lambda: webbrowser.open("https://discord.com/"))
         help_menu.add_command(
@@ -465,6 +473,14 @@ class TacticalCommandCenter(ctk.CTk):
         self.preview_panel.set_se_catalog(catalog, meshes)
         if catalog:
             self.footer.set_status(f"Loaded {len(catalog):,} CubeBlocks definitions")
+            from se_assets.compatibility import unknown_installed_blocks
+            unknown = unknown_installed_blocks(catalog)
+            if unknown:
+                self.toasts.toast(
+                    f"Your game has {unknown:,} blocks MBX's block data does not list yet "
+                    "(likely a game update). Use Tools → Refresh block data from game.",
+                    level="warning",
+                )
 
     def locate_space_engineers(self) -> None:
         try:
@@ -1404,6 +1420,117 @@ class TacticalCommandCenter(ctk.CTk):
             lambda: self.converter.upgrade_to_prototech(bp.path),
         )
 
+    def edit_server_limits(self) -> None:
+        """Assembler efficiency and server limits used by Analytics; saved in settings."""
+        window = ctk.CTkToplevel(self)
+        window.title("Server limits")
+        window.transient(self)
+        fields = (
+            ("Assembler efficiency (1 = realistic, 3, 10)", "assembler_efficiency", self.settings.assembler_efficiency),
+            ("PCU limit for the whole blueprint (0 = none)", "pcu_limit", self.settings.pcu_limit),
+            ("Block limit for the whole blueprint (0 = none)", "block_limit", self.settings.block_limit),
+        )
+        entries = {}
+        for row, (label, key, value) in enumerate(fields):
+            ctk.CTkLabel(window, text=label, anchor="w").grid(row=row, column=0, sticky="w", padx=12, pady=6)
+            entry = ctk.CTkEntry(window, width=110)
+            entry.insert(0, f"{value:g}" if isinstance(value, float) else str(value))
+            entry.grid(row=row, column=1, padx=12, pady=6)
+            entries[key] = entry
+
+        def save() -> None:
+            try:
+                efficiency = float(entries["assembler_efficiency"].get().strip() or "1")
+                pcu = int(entries["pcu_limit"].get().strip() or "0")
+                blocks = int(entries["block_limit"].get().strip() or "0")
+            except ValueError:
+                self.toasts.toast("Use numbers: efficiency above 0, limits 0 or more.", level="warning")
+                return
+            if efficiency <= 0 or pcu < 0 or blocks < 0:
+                self.toasts.toast("Use numbers: efficiency above 0, limits 0 or more.", level="warning")
+                return
+            self.settings.assembler_efficiency = efficiency
+            self.settings.pcu_limit = pcu
+            self.settings.block_limit = blocks
+            self.settings_store.save(self.settings)
+            self.analytics_engine.assembler_efficiency = efficiency
+            self.analytics_engine.pcu_limit = pcu
+            self.analytics_engine.block_limit = blocks
+            window.destroy()
+            if self.selected_blueprint is not None:
+                self._apply_instant_inspect(self.selected_blueprint, force_tabs=True)
+            self.toasts.toast("Server limits saved.", level="success")
+
+        ctk.CTkButton(window, text="Save", command=save).grid(row=len(fields), column=1, padx=12, pady=(6, 12))
+        window.after(50, window.grab_set)
+
+    def refresh_block_data(self) -> None:
+        """Re-read block IDs, sizes, costs and variant groups from the installed game."""
+        status = self._se_install_status
+        if status is None or not getattr(status, "valid", False) or status.path is None:
+            self.toasts.toast("Locate Space Engineers first (File → Locate Space Engineers…).", level="warning")
+            return
+        install = status.path
+        self.footer.set_status("Refreshing block data from your game…")
+
+        def task():
+            try:
+                from se_assets.compatibility import refresh_local_catalog
+                count = refresh_local_catalog(install)
+            except Exception as exc:
+                message = str(exc)
+                self._ui(lambda: self.toasts.toast(f"Could not refresh block data: {message}", level="error"))
+                return
+
+            def done():
+                self.analytics_engine = BlueprintAnalyticsEngine(
+                    assembler_efficiency=self.settings.assembler_efficiency,
+                    pcu_limit=self.settings.pcu_limit,
+                    block_limit=self.settings.block_limit,
+                )
+                self._rebuild_registry()
+                self.footer.set_status(f"Block data refreshed: {count:,} blocks")
+                self.toasts.toast(f"Block data refreshed from your game: {count:,} blocks.", level="success")
+
+            self._ui(done)
+
+        threading.Thread(target=task, daemon=True).start()
+
+    def make_dlc_free_blueprint(self):
+        if not self.selected_blueprint:
+            self.toasts.toast("Select a blueprint first.", level="warning")
+            return
+        bp = self.selected_blueprint
+        confirm = messagebox.askyesno(
+            "Make DLC-free copy",
+            f"Create a DLC-free copy of '{bp.display_name}'?\n\n"
+            "DLC blocks become the same-size base-game variant. Blocks without one stay, "
+            "and you get a list of them. The original blueprint is not changed.",
+        )
+        if not confirm:
+            return
+
+        def worker():
+            from mappings.dlc_substitution import dlc_free_pairs
+            from se_assets.compatibility import baseline_catalog
+            from se_assets.dlc_free import scan_blueprint_dlc
+
+            dest, scanned, converted = self.converter.make_dlc_free(bp.path)
+            report = scan_blueprint_dlc(dest / "bp.sbc", baseline_catalog(), dlc_free_pairs())
+            self._ui(lambda: self._show_dlc_leftovers(dest, report))
+            return dest, scanned, converted
+
+        self._start_named_conversion("Making a DLC-free copy…", worker)
+
+    def _show_dlc_leftovers(self, dest, report) -> None:
+        if self._closing or not report.dlc_blocks:
+            return
+        messagebox.showinfo(
+            "Some blocks still need DLC",
+            f"{dest.name}\n\n" + "\n".join(report.summary_lines()),
+            parent=self,
+        )
+
     def harden_active_armor(self):
         if not self.selected_blueprint:
             self.toasts.toast("Select a blueprint first.", level="warning")
@@ -1455,6 +1582,18 @@ class TacticalCommandCenter(ctk.CTk):
             return res.output_path, res.total_blocks_scanned, res.armor_blocks_lightened
 
         self._start_named_conversion("Lightening outer hull…", worker)
+
+    def show_se2_transfer_help(self) -> None:
+        messagebox.showinfo(
+            "Move a whole ship to Space Engineers 2",
+            "Keen's own Grid Exporter mod for Space Engineers 1 is the supported way to move whole ships "
+            "to SE2. It runs inside SE1 and writes a GridExport.txt; SE2 imports files placed in "
+            "%APPDATA%\\SpaceEngineers2\\SE1GridsToImport.\n\n"
+            "Before exporting, MBX can get the ship ready: Tools → Make DLC-free copy, armor swaps, "
+            "and Analytics → Server limits.\n\n"
+            "MBX's own SE2 export (Tools menu) is experimental and covers armor on a single grid only.",
+            parent=self,
+        )
 
     def export_se2_blueprint(self):
         if not self.selected_blueprint:
@@ -1695,6 +1834,9 @@ class TacticalCommandCenter(ctk.CTk):
 
     def apply_health_fix(self, fix_id: str):
         if not self.selected_blueprint:
+            return
+        if fix_id == "dlc_free":
+            self.make_dlc_free_blueprint()
             return
         from blueprint_analytics import write_repair_copy
 

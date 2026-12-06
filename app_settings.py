@@ -22,6 +22,21 @@ def _default_settings_path() -> Path:
     return base / "settings.json"
 
 
+def _positive_float(value, default: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return number if number > 0 else default
+
+
+def _non_negative_int(value) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
 @dataclass
 class AppSettings:
     appearance_mode: str = "System"
@@ -34,6 +49,10 @@ class AppSettings:
     space_engineers_cleared: bool = False
     subgrids_projection: str = "Top"
     subgrids_dissect_mode: str = "peel"
+    # Analytics: the world's assembler efficiency and server limits (0 = no limit).
+    assembler_efficiency: float = 1.0
+    pcu_limit: int = 0
+    block_limit: int = 0
 
     @classmethod
     def from_dict(cls, data: Dict) -> "AppSettings":
@@ -48,6 +67,9 @@ class AppSettings:
             space_engineers_cleared=bool(data.get("space_engineers_cleared", False)),
             subgrids_projection=str(data.get("subgrids_projection", "Top") or "Top"),
             subgrids_dissect_mode=str(data.get("subgrids_dissect_mode", "peel") or "peel"),
+            assembler_efficiency=_positive_float(data.get("assembler_efficiency"), 1.0),
+            pcu_limit=_non_negative_int(data.get("pcu_limit")),
+            block_limit=_non_negative_int(data.get("block_limit")),
         )
 
     def to_dict(self) -> Dict:
@@ -62,6 +84,9 @@ class AppSettings:
             "space_engineers_cleared": self.space_engineers_cleared,
             "subgrids_projection": self.subgrids_projection,
             "subgrids_dissect_mode": self.subgrids_dissect_mode,
+            "assembler_efficiency": self.assembler_efficiency,
+            "pcu_limit": self.pcu_limit,
+            "block_limit": self.block_limit,
         }
 
 

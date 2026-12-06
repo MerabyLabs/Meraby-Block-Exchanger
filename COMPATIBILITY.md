@@ -9,7 +9,10 @@ The catalog baseline is an installed **1.211** (Warfare 3) client, exported on
 2026-12-06 with `tools/build_se1_catalog.py`. `data/se1_catalog.json` contains
 1,576 block definitions plus component metadata derived from that installation:
 the 1,503 of 1.210.014 with none removed and no footprint changed, plus 73 new ones.
-Game models, textures, and binaries are not bundled.
+It also holds the game's block variant groups (used for DLC-free copies) and the assembler and
+refinery recipe amounts (used for ingot and ore totals). Game models, textures, and binaries are not
+bundled. Tools → Refresh block data from game writes the same data from the player's own install to
+`%APPDATA%\SEBlockExchanger\se1_catalog.json`; MBX uses it only when it lists every shipped block.
 
 Conversion uses object-builder type **and** subtype. An empty subtype is valid for
 some default weapons; it is not an unknown armor block. Mappings are checked against

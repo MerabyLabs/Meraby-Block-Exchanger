@@ -18,7 +18,7 @@ v4 replaces the v3 conversion engine. Every swap is now checked against the Spac
 
 - Each pair is checked by object-builder type plus subtype against the SE1 catalog (1,576 definitions from 1.211 Warfare 3, shipped as derived identifiers only). A pair whose target is missing, or whose footprint differs, is left out and reported. The built-in categories after that check: armor 116 light ↔ heavy pairs, DLC → vanilla 31, weapons 1, opt-in Prototech 1.
 - The v3 tables wrote 46 pairs that SE1 does not define, which deleted those blocks from converted ships. They are fixed or removed: the heavy versions of 22 extended armor shapes now use the real `LargeBlockHeavyArmor…` / `SmallBlockHeavyArmor…` IDs, Interior Turret → Large Calibre Turret and Large Refinery → `BasicRefinery` are gone, the Buggy Cockpit becomes the Rover Cockpit, and Prototech pairs to blocks the game lacks are removed. Open Cockpit and Rover Cockpit are base-game blocks and are no longer rewritten.
-- DLC → vanilla covers the 11 Warfare 3 "Type 2" variants (turrets, guns, laser antennas, warheads), each swapped for the base block of the same type and footprint. A test checks that every DLC pair turns a DLC block into a base-game one.
+- **Make DLC-free copy** (Tools menu, the Analytics fix button, or `--dlc-free`): DLC → vanilla now covers 178 blocks, up from 21. Pairs come from the game's own block variant groups wherever a group holds exactly one base-game block of the same type, size, footprint and topology; the hand-written table still wins where both exist. Blocks without a twin stay and are listed. A test checks that every DLC pair turns a DLC block into a base-game one.
 - A swap that changes a block's type now rewrites its `xsi:type` too.
 - Survival Sanity and Upgrade to Prototech apply the safe pairs and list the skipped ones instead of failing the whole ship.
 - Converted copies are staged and then published, never overwrite an existing folder, and keep their own blueprint name. Undo will not delete a copy you edited after converting.
@@ -27,12 +27,15 @@ v4 replaces the v3 conversion engine. Every swap is now checked against the Spac
 ### Analysis and tools
 
 - Analytics show block coverage and partial totals instead of counting unknown blocks as zero.
+- Ingot totals use the game's own assembler recipes (a steel plate is 21 iron at 1x), divided by your world's assembler efficiency; ore uses the base refinery yields. The bill of materials now fills in the ingot column, which was always zero before.
+- **Server limits…** in Analytics (and `--report --pcu-limit/--block-limit`) flags a blueprint over your server's PCU or block limit and names the biggest PCU users.
+- **Refresh block data from game** re-reads block data from your install after a game update; MBX warns when your game has blocks its data does not list.
 - A 3D viewer renders the blueprint from the catalog's block sizes.
 - PB Doctor refuses `using` directives, which in-game scripts cannot compile.
 
 ### Space Engineers 2 (experimental)
 
-- A native SE2 EntityBundle writer covers 16 armor variants on one grid. Anything else fails with a named reason. It has not passed an in-game open, place, save and reopen check, so treat it as experimental. For whole ships, Keen's own Grid Exporter mod is the supported path (`GridExport.txt` into `%APPDATA%\SpaceEngineers2\SE1GridsToImport`).
+- A native SE2 EntityBundle writer covers 16 armor variants on one grid. Anything else fails with a named reason. It has not passed an in-game open, place, save and reopen check, so treat it as experimental. The menu items say "experimental", and Help → Move a whole ship to SE2 explains Keen's route. For whole ships, Keen's own Grid Exporter mod is the supported path (`GridExport.txt` into `%APPDATA%\SpaceEngineers2\SE1GridsToImport`).
 
 ### Build
 

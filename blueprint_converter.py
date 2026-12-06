@@ -442,6 +442,12 @@ class BlueprintConverter:
 
         return self._create_mapped_copy(source_path, "SURVIVAL_READY_", get_survival_sanity_mapping())
 
+    def make_dlc_free(self, source_path: Path) -> Tuple[Path, int, int]:
+        """Swap DLC blocks for same-size base-game variants so players without the DLC can paste the ship."""
+        from mappings.dlc_substitution import dlc_free_pairs
+
+        return self._create_mapped_copy(source_path, "DLCFREE_", dlc_free_pairs())
+
     def upgrade_to_prototech(self, source_path: Path) -> Tuple[Path, int, int]:
         """Upgrade standard vanilla blocks to Factorum Prototech equivalents."""
         from mappings.prototech import VANILLA_TO_PROTOTECH_PAIRS

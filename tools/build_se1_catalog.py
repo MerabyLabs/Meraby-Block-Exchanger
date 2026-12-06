@@ -1,66 +1,17 @@
-"""Rebuild the distributable SE1 metadata snapshot from an installed game.
+"""Rebuild data/se1_catalog.json from an installed Space Engineers 1.
 
-Only definition identifiers, dimensions and numerical costs are exported; no
-models, textures, executable code or other game assets are included.
-
-The fingerprint covers the files the export reads: Content/Data/CubeBlocks/*.sbc
-and Content/Data/Components.sbc. Read the version from the game's main menu and
-the build id from Steam (Properties > Updates, or appmanifest_244850.acf).
+Only definition identifiers, dimensions, numerical costs, recipe amounts and
+variant group membership are exported; no game assets. See
+se_assets/catalog_export.py for what is read.
 """
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
-import hashlib
-import json
 from pathlib import Path
 import sys
-import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import safe_xml
-from se_assets.cube_catalog import CubeBlockCatalog, CATALOG_SCHEMA
-
-
-def build(install: Path, output: Path, version: str, steam_build: str) -> dict:
-    with tempfile.TemporaryDirectory() as scratch:
-        catalog = CubeBlockCatalog(Path(scratch) / "catalog.json").load(install, force=True)
-    if not catalog.definitions:
-        raise ValueError("No SE1 block definitions found")
-    masses = {}
-    digest = hashlib.sha256()
-    data = install / "Content" / "Data"
-    sources = sorted((data / "CubeBlocks").rglob("*.sbc")) + [data / "Components.sbc"]
-    for path in sources:
-        if not path.is_file():
-            continue
-        digest.update(path.relative_to(data).as_posix().encode() + b"\0")
-        digest.update(path.read_bytes())
-        if path.name != "Components.sbc":
-            continue
-        root = safe_xml.parse(path).getroot()
-        for component in root.findall("./{*}Components/*"):
-            subtype = component.findtext("./{*}Id/{*}SubtypeId")
-            if subtype:
-                masses[subtype] = float(component.findtext("{*}Mass", "0"))
-    blocks = []
-    for definition in sorted(catalog.definitions.values(), key=lambda d: d.key):
-        item = asdict(definition)
-        item.pop("model_path")
-        item.pop("model_offset")
-        blocks.append(item)
-    payload = {
-        "schema": CATALOG_SCHEMA,
-        "game": "Space Engineers 1",
-        "version": version,
-        "steam_build": steam_build,
-        "definition_sha256": digest.hexdigest(),
-        "component_masses": masses,
-        "definitions": blocks,
-    }
-    safe_xml.atomic_write_text(output, json.dumps(payload, indent=2) + "\n")
-    return payload
-
+from se_assets.catalog_export import build  # noqa: E402
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

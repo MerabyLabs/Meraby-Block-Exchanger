@@ -63,13 +63,15 @@ class BlueprintAnalyticsResult:
     known_block_count: int = 0
     estimated_block_count: int = 0
     cost_source: str = "Local cost database"
+    assembler_efficiency: float = 1.0
 
     @property
     def coverage_text(self) -> str:
         missing = max(0, self.block_count - self.known_block_count - self.estimated_block_count)
         return (f"{self.cost_source}: {self.known_block_count:,}/{self.block_count:,} catalog-matched; "
                 f"{self.estimated_block_count:,} estimated; {missing:,} unknown. "
-                "Ore, ingot and refining totals are estimates.")
+                f"Ingots use the game's recipes at {self.assembler_efficiency:g}x assembler efficiency; "
+                "ore and refining times are estimates.")
 
     @property
     def is_complete(self) -> bool:
@@ -153,14 +155,18 @@ class BlockCostDatabase:
             return "weapons"
         return "utility"
 
-    def component_to_ingot_totals(self, components: Dict[str, int]) -> Dict[str, float]:
+    def component_to_ingot_totals(
+        self, components: Dict[str, int], assembler_efficiency: float = 1.0
+    ) -> Dict[str, float]:
+        """Ingots to build ``components``. Divide by the world's assembler efficiency (1x realistic, 3x survival default)."""
+        efficiency = max(float(assembler_efficiency), 1e-9)
         ingots: Dict[str, float] = defaultdict(float)
         for component, qty in components.items():
             conversion = self.component_to_ingot.get(component)
             if not conversion:
                 continue
             for ingot, per_component in conversion.items():
-                ingots[ingot] += qty * float(per_component)
+                ingots[ingot] += qty * float(per_component) / efficiency
         return dict(ingots)
 
     def ingot_to_ore_totals(self, ingots: Dict[str, float]) -> Dict[str, float]:
@@ -272,18 +278,33 @@ def first_free_min(occupied: Iterable[Tuple[int, int, int]]) -> Tuple[int, int, 
 class BlueprintAnalyticsEngine:
     """Performs analytics, health audits, and conversion cost comparisons."""
 
-    def __init__(self, cost_db_path: Optional[Path] = None):
+    def __init__(
+        self,
+        cost_db_path: Optional[Path] = None,
+        assembler_efficiency: float = 1.0,
+        pcu_limit: int = 0,
+        block_limit: int = 0,
+    ):
         self.db = BlockCostDatabase(cost_db_path or resource_path("data", "block_costs.json"))
+        self.assembler_efficiency = assembler_efficiency
+        # Server limits for the whole blueprint; 0 turns a check off.
+        self.pcu_limit = pcu_limit
+        self.block_limit = block_limit
         self.cost_source = "Local cost database"
         if cost_db_path is None:
             self._load_catalog_costs()
 
     def _load_catalog_costs(self) -> None:
-        from se_assets.compatibility import baseline_catalog
+        from se_assets.compatibility import baseline_catalog, catalog_payload
         catalog = baseline_catalog()
-        payload = json.loads(resource_path("data", "se1_catalog.json").read_text(encoding="utf-8"))
+        payload = catalog_payload()
         masses = payload["component_masses"]
         self.cost_source = f"SE1 {payload['version']} catalog"
+        # Recipe amounts from the game's Blueprints.sbc replace the hand-made approximations.
+        if payload.get("component_recipes"):
+            self.db.component_to_ingot = {k: dict(v) for k, v in payload["component_recipes"].items()}
+        if payload.get("ore_yields"):
+            self.db.ore_yields = dict(payload["ore_yields"])
         for definition in catalog.definitions.values():
             token = definition.subtype_id or definition.key
             previous = self.db.get_block(token) or {}
@@ -378,7 +399,7 @@ class BlueprintAnalyticsEngine:
             for component, qty in block_cost.get("components", {}).items():
                 component_totals[component] += int(qty) * count
 
-        ingot_totals = self.db.component_to_ingot_totals(component_totals)
+        ingot_totals = self.db.component_to_ingot_totals(component_totals, self.assembler_efficiency)
         ore_totals = self.db.ingot_to_ore_totals(ingot_totals)
         issues = self._run_health_audit(
             None,
@@ -397,6 +418,8 @@ class BlueprintAnalyticsEngine:
             issues.append(HealthIssue(SEVERITY_WARNING, "partial_cost_coverage",
                 f"Costs are partial: {known:,}/{total_blocks:,} blocks have catalog costs.",
                 "Unknown blocks are excluded; inferred values are estimates. Check coverage before ordering materials."))
+        issues.extend(self._limit_issues(counted, pcu_total, total_blocks))
+        issues.extend(self._dlc_issues(counted))
         return BlueprintAnalyticsResult(
             blueprint_name=blueprint_name,
             block_count=total_blocks,
@@ -413,7 +436,52 @@ class BlueprintAnalyticsEngine:
             known_block_count=known,
             estimated_block_count=estimated,
             cost_source=self.cost_source,
+            assembler_efficiency=self.assembler_efficiency,
         )
+
+    def top_pcu_blocks(self, counted: Mapping[str, int], limit: int = 5) -> List[Tuple[str, int]]:
+        totals = []
+        for token, count in counted.items():
+            cost = self.db.get_block(token)
+            if cost:
+                totals.append((token, int(cost.get("pcu", 0)) * int(count)))
+        return sorted((t for t in totals if t[1] > 0), key=lambda item: item[1], reverse=True)[:limit]
+
+    def _limit_issues(self, counted: Mapping[str, int], pcu_total: int, total_blocks: int) -> List[HealthIssue]:
+        issues: List[HealthIssue] = []
+        top = ", ".join(f"{token} ({pcu:,} PCU)" for token, pcu in self.top_pcu_blocks(counted))
+        if self.pcu_limit and pcu_total > self.pcu_limit:
+            issues.append(HealthIssue(
+                SEVERITY_ERROR, "over_pcu_limit",
+                f"PCU {pcu_total:,} is over the server limit of {self.pcu_limit:,} by {pcu_total - self.pcu_limit:,}.",
+                f"Biggest PCU users: {top or 'none known'}. Armor swaps do not change PCU; remove or merge functional blocks."))
+        if self.block_limit and total_blocks > self.block_limit:
+            issues.append(HealthIssue(
+                SEVERITY_ERROR, "over_block_limit",
+                f"{total_blocks:,} blocks is over the server limit of {self.block_limit:,} by {total_blocks - self.block_limit:,}.",
+                "Larger armor shapes or fewer decorative blocks bring the count down; swaps keep the count the same."))
+        return issues
+
+    def _dlc_issues(self, counted: Mapping[str, int]) -> List[HealthIssue]:
+        try:
+            from mappings.dlc_substitution import dlc_free_pairs
+            from se_assets.compatibility import baseline_catalog
+            from se_assets.dlc_free import dlc_counts
+        except Exception:  # pragma: no cover - analytics must not fail on the DLC check
+            return []
+        report = dlc_counts(counted, baseline_catalog(), dlc_free_pairs())
+        if not report.dlc_blocks:
+            return []
+        needs = ", ".join(f"{name} ({count:,})" for name, count in report.by_dlc.most_common())
+        replaceable = sum(report.replaceable.values())
+        kept = sum(report.kept.values())
+        suggestion = (f"Create a DLC-free copy: {replaceable:,} can become same-size base-game blocks"
+                      + (f"; {kept:,} have no base-game twin and stay." if kept else "."))
+        if not replaceable:
+            suggestion = "None of these have a same-size base-game twin, so players need the DLC to paste them."
+        return [HealthIssue(SEVERITY_WARNING, "needs_dlc",
+                            f"{report.dlc_blocks:,} blocks need DLC: {needs}.", suggestion,
+                            fix_id="dlc_free" if replaceable else None)]
 
     def compare_conversion_cost(
         self,
@@ -458,7 +526,7 @@ class BlueprintAnalyticsEngine:
         before_ingots = result.ingot_totals
         before_ores = result.ore_totals
 
-        after_ingots = self.db.component_to_ingot_totals(after_components)
+        after_ingots = self.db.component_to_ingot_totals(after_components, self.assembler_efficiency)
         after_ores = self.db.ingot_to_ore_totals(after_ingots)
 
         component_delta = self._int_delta(before_components, after_components)
@@ -802,6 +870,7 @@ class BlueprintAnalyticsEngine:
             f"# 🏗️ SURVIVAL BILL OF MATERIALS: {result.blueprint_name.upper()}",
             f"**Total Blocks**: {result.block_count:,} | **PCU**: {result.pcu_total:,} | **Dry Mass**: {result.mass_total:,.1f} kg",
             f"**Est. Total Single-Refinery Refining Time**: {hours}h {minutes}m ({total_refine_sec:,.0f}s)",
+            f"**Assembler efficiency**: {result.assembler_efficiency:g}x (ingots scale with your world setting) | **Costs**: {result.cost_source}",
             "",
             "## ⛏️ RAW ORE EXTRACTION REQUIREMENTS",
             "| Ore Type | Required Ingot (kg) | Estimated Raw Ore Needed (kg) | Refine Time (1x) |",
@@ -809,7 +878,7 @@ class BlueprintAnalyticsEngine:
         ]
 
         for ore, amount in sorted(result.ore_totals.items()):
-            ingot_val = result.ingot_totals.get(ore, 0.0)
+            ingot_val = result.ingot_totals.get(ore.removesuffix(" Ore"), 0.0)
             sec = refining_times.get(ore, 0.0)
             m = int(sec // 60)
             s = int(sec % 60)

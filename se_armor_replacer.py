@@ -417,6 +417,52 @@ def _emit_armor_mod_warning(replacer: ArmorBlockReplacer) -> None:
     print("\n" + warning, file=sys.stderr)
 
 
+def _resolve_bp_file(raw: str) -> Path:
+    path = Path(raw)
+    return path / "bp.sbc" if path.is_dir() else path
+
+
+def _print_dlc_leftovers(args, replacer: "ArmorBlockReplacer") -> None:
+    from se_assets.compatibility import baseline_catalog
+    from se_assets.dlc_free import scan_blueprint_dlc
+
+    target = _resolve_bp_file(args.output or args.input)
+    if args.dry_run:
+        target = _resolve_bp_file(args.input)
+    report = scan_blueprint_dlc(target, baseline_catalog(), replacer.mapping)
+    if args.dry_run:
+        print("\n" + "\n".join(report.summary_lines()))
+        return
+    leftover = scan_blueprint_dlc(target, baseline_catalog(), {})
+    print("\n" + "\n".join(leftover.summary_lines()))
+
+
+def _report_cli(args) -> int:
+    from blueprint_analytics import BlueprintAnalyticsEngine
+
+    if not args.input:
+        print("Error: --report needs a blueprint path", file=sys.stderr)
+        return 1
+    bp_file = _resolve_bp_file(args.input)
+    if not bp_file.is_file():
+        print(f"Error: blueprint not found: {bp_file}", file=sys.stderr)
+        return 1
+    engine = BlueprintAnalyticsEngine(
+        assembler_efficiency=args.assembler_efficiency,
+        pcu_limit=max(0, args.pcu_limit),
+        block_limit=max(0, args.block_limit),
+    )
+    result = engine.analyze_blueprint(bp_file)
+    print(engine.generate_survival_bom_report(result))
+    print("")
+    print(result.coverage_text)
+    for issue in result.health_issues:
+        print(f"[{issue.severity}] {issue.message}")
+        print(f"    {issue.suggestion}")
+    over = any(i.code in ("over_pcu_limit", "over_block_limit") for i in result.health_issues)
+    return 3 if over else 0
+
+
 def _split_categories(raw: Optional[str], use_all: bool) -> Optional[List[str]]:
     if use_all:
         return ["all"]
@@ -477,6 +523,24 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--dlc-free",
+        action="store_true",
+        help="Swap DLC blocks for same-size base-game variants and list the ones that stay",
+    )
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="Print a build report (components, ingots, PCU, DLC, server limits) and exit",
+    )
+    parser.add_argument("--pcu-limit", type=int, default=0, help="Server PCU limit for --report (0 = none)")
+    parser.add_argument("--block-limit", type=int, default=0, help="Server block limit for --report (0 = none)")
+    parser.add_argument(
+        "--assembler-efficiency",
+        type=float,
+        default=1.0,
+        help="World assembler efficiency for --report ingot totals (1 = realistic)",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"Meraby Block Exchanger {__version__}",
@@ -487,7 +551,12 @@ def main() -> int:
     if args.stage_for_spawn:
         return _stage_for_spawn_cli(args)
 
+    if args.report:
+        return _report_cli(args)
+
     categories = _split_categories(args.categories, args.all_categories)
+    if args.dlc_free:
+        categories = ["dlc_substitution"]
 
     try:
         replacer = ArmorBlockReplacer(
@@ -569,6 +638,8 @@ def main() -> int:
 
         if replacements == 0:
             print("\nNo matching mapped blocks were found for the selected categories.")
+        if args.dlc_free:
+            _print_dlc_leftovers(args, replacer)
         _emit_armor_mod_warning(replacer)
         return 0
     except FileNotFoundError as exc:

@@ -52,7 +52,7 @@ Do not trust copies obtained from any other source. See [INSTALL](INSTALL.md) fo
 
 - Pick a blueprint on the left. The Convert button states how many blocks will change.
 - Every swap is checked against the SE1 block catalog: same footprint, a public block, and a known TypeId and subtype, including blocks whose subtype is empty (the default gatling gun, rocket launcher and turrets). A swap that would make the game drop or overlap a block is not offered.
-- Built-in categories after that check (SE1 1.211 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 31 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
+- Built-in categories after that check (SE1 1.211 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 178 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
 - **Convert** writes a new folder next to the original and refuses to replace a folder that already exists. **Undo last copy** removes that copy only if you have not changed it since.
 - After converting, MBX lists blocks it left alone: mod or unknown blocks the game may hide without their mods, and tool pairs skipped because the counterpart has another footprint.
 
@@ -63,12 +63,14 @@ Do not trust copies obtained from any other source. See [INSTALL](INSTALL.md) fo
 | **Overview** | Block totals, conversion readiness, file location |
 | **Preview** | Live before/after of the current mapping and direction |
 | **XML** | Blueprint XML (truncated if huge) |
-| **Analytics** | PCU, mass, components and ores from the catalog, with coverage shown for blocks it does not know. Fix actions write a new `REPAIRED_` copy |
+| **Analytics** | PCU, mass and components from the catalog; ingots from the game's own recipes at your world's assembler efficiency; ore estimates. Flags blocks that need DLC (with a one-click DLC-free copy) and blueprints over your server's PCU or block limit (**Server limits…**). Fix actions write a new copy |
 | **Subgrids** | 3D view of every grid with orbit, zoom, isolate, dissection, shell and reset; falls back to a 2D map without OpenGL |
-| **SE2** | Experimental native Space Engineers 2 export for single armor grids; see [COMPATIBILITY](COMPATIBILITY.md) |
+| **SE2** | Experimental native Space Engineers 2 export for single armor grids. For whole ships use Keen's Grid Exporter mod (Help → Move a whole ship to SE2); see [COMPATIBILITY](COMPATIBILITY.md) |
 
 ### Tools menu
 
+- **Make DLC-free copy** — every DLC block with a same-size base-game variant (from the game's own block variant groups) is swapped, so players without the DLC can paste the ship. Blocks without one stay and are listed
+- **Refresh block data from game** — after a game update, re-reads block IDs, sizes, costs, recipes and variant groups from your install. MBX warns when your game has blocks its data does not list
 - **Selective block exchange** — choose individual swaps instead of a whole category
 - **PB Doctor** — static checks for programmable-block C#: forbidden namespaces, `using` directives (not allowed in a PB script), missing `Main`, brace balance. Comments and strings are ignored. It is advice, not the game's compiler
 - **Split into projector subgrids**
@@ -90,12 +92,16 @@ python se_armor_replacer.py path\to\bp.sbc --reverse
 python se_armor_replacer.py path\to\bp.sbc --dry-run
 python se_armor_replacer.py path\to\bp.sbc -o path\to\out.sbc
 python se_armor_replacer.py path\to\bp.sbc --categories armor,dlc_substitution
+python se_armor_replacer.py path\to\blueprint --dlc-free -o path\to\out.sbc
+python se_armor_replacer.py path\to\blueprint --report --pcu-limit 50000 --assembler-efficiency 3
 python se_armor_replacer.py --list-categories
 python se_armor_replacer.py path\to\blueprint --stage-for-spawn path\to\QA_folder
 ```
 
 - Default CLI conversion is light → heavy armor, **in place**, with a `.sbc.backup` unless `--no-backup`. Use `--dry-run` first.
 - After a write, a leftover `bp.sbcB5` binary cache is removed. If it stays locked, the command fails instead of leaving a stale cache the game would load.
+- `--dlc-free` uses only the DLC → vanilla swaps and prints the DLC blocks left afterwards.
+- `--report` prints the bill of materials, DLC needs and limit checks without writing; it exits 3 when a limit is exceeded.
 - `--stage-for-spawn` copies the folder and deletes `bp.sbcB5` without changing blocks. Exit code 2 means non-vanilla subtypes are present.
 
 ---

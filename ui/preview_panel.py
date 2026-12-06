@@ -111,6 +111,7 @@ class PreviewPanel(ctk.CTkFrame):
         on_need_tab_data=None,
         on_validate_se2=None,
         on_toast=None,
+        on_edit_limits=None,
         **kwargs,
     ):
         super().__init__(
@@ -125,6 +126,7 @@ class PreviewPanel(ctk.CTkFrame):
         self._on_export_csv = on_export_csv
         self._on_export_txt = on_export_txt
         self._on_apply_fix = on_apply_fix
+        self._on_edit_limits = on_edit_limits
         self._on_vanillafy = on_vanillafy
         self._on_scale_grid = on_scale_grid
         self._on_locate_space_engineers = on_locate_space_engineers
@@ -666,6 +668,19 @@ class PreviewPanel(ctk.CTkFrame):
             hover_color=TacticalTheme.BG_MEDIUM,
             command=self._export_txt,
         ).pack(side="left", padx=3)
+        ctk.CTkButton(
+            button_row,
+            text="Server limits…",
+            width=110,
+            height=28,
+            font=TacticalTheme.FONT_SMALL,
+            fg_color="transparent",
+            border_width=1,
+            border_color=TacticalTheme.ORANGE_PRIMARY,
+            text_color=TacticalTheme.ORANGE_PRIMARY,
+            hover_color=TacticalTheme.BG_MEDIUM,
+            command=lambda: self._on_edit_limits() if self._on_edit_limits else None,
+        ).pack(side="left", padx=3)
 
         metrics = ctk.CTkFrame(
             self.tab_analytics,
@@ -1155,7 +1170,9 @@ class PreviewPanel(ctk.CTkFrame):
         
         self.se2_status_desc = ctk.CTkLabel(
             score_details,
-            text="Check the blueprint against installed SE2 definitions before exporting. Supported armor only; unsupported blocks stop conversion.",
+            text=("Experimental: MBX's own SE2 export covers armor on one grid and has not passed an in-game test. "
+                  "To move a whole ship, use Keen's Grid Exporter mod in SE1 (Help → Move a whole ship to SE2). "
+                  "MBX can prepare the ship first: make it DLC-free, swap armor, check limits."),
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_CYAN,
             wraplength=520,
