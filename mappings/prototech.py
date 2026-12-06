@@ -11,35 +11,19 @@ from typing import Dict, Set
 # Standard Vanilla -> Prototech Upgrades
 VANILLA_TO_PROTOTECH_PAIRS: Dict[str, str] = {
     # Power & Energy
-    "LargeBlockLargeGenerator": "LargePrototechGenerator",
-    "LargeBlockSmallGenerator": "LargePrototechGeneratorSmall",
-    "LargeBlockBatteryBlock": "LargePrototechBattery",
-    "SmallBlockBatteryBlock": "SmallPrototechBattery",
 
     # Propulsion
-    "LargeBlockLargeThrust": "LargePrototechThruster",
-    "LargeBlockSmallThrust": "LargePrototechThrusterSmall",
-    "SmallBlockLargeThrust": "SmallPrototechThruster",
-    "SmallBlockSmallThrust": "SmallPrototechThrusterSmall",
-    "LargeBlockLargeHydrogenThrust": "LargePrototechHydrogenThruster",
-    "LargeBlockSmallHydrogenThrust": "LargePrototechHydrogenThrusterSmall",
 
     # Production & Utility
-    "LargeRefinery": "PrototechRefinery",
-    "LargeAssembler": "PrototechAssembler",
-    "LargeHydrogenEngine": "LargePrototechHydrogenEngine",
     "LargeOxygenGenerator": "LargePrototechO2H2",
     "LargeJumpDrive": "LargePrototechJumpDrive",
 
     # Combat & Offense
     "LargeGatlingTurret": "PrototechGatlingTurret",
     "LargeMissileTurret": "PrototechMissileTurret",
-    "LargeInteriorTurret": "PrototechInteriorTurret",
     "LargeArtilleryTurret": "PrototechArtilleryTurret",
-    "LargeRailgun": "PrototechRailgun",
 
     # Tools
-    "LargeBlockDrill": "PrototechDrill",
     "LargeBlockGrinder": "PrototechGrinder",
     "LargeBlockWelder": "PrototechWelder",
 }
@@ -48,7 +32,6 @@ VANILLA_TO_PROTOTECH_PAIRS: Dict[str, str] = {
 PROTOTECH_TO_VANILLA_PAIRS: Dict[str, str] = {
     # Power
     "LargePrototechGenerator": "LargeBlockLargeGenerator",
-    "LargePrototechReactor": "LargeBlockLargeGenerator",
     "LargePrototechGeneratorSmall": "LargeBlockSmallGenerator",
     "PrototechBattery": "LargeBlockBatteryBlock",
     "LargePrototechBattery": "LargeBlockBatteryBlock",

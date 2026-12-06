@@ -1,4 +1,4 @@
-"""Locks the v3.2.1 catalog and the internal fixes from the 2026-09-28 gap pass.
+"""Locks the pair counts and the internal fixes from the 2026-09-28 gap pass.
 
 These tests do not claim the pairs match a Space Engineers install.
 """
@@ -59,15 +59,15 @@ SBC = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
-def test_catalog_counts_match_v321_notes():
-    assert len(ARMOR_PAIRS) == 70
+def test_catalog_counts_after_se1_1210014_destructive_pair_fix():
+    assert len(ARMOR_PAIRS) == 67
     assert len(THRUSTER_PAIRS) == 6
-    assert len(WEAPON_PAIRS) == 5
-    assert len(FUNCTIONAL_PAIRS) == 6
-    assert len(DLC_TO_BASE_PAIRS) == 96
-    assert len(set(DLC_TO_BASE_PAIRS.values())) == 45
-    assert len(VANILLA_TO_PROTOTECH_PAIRS) == 23
-    assert len(PROTOTECH_TO_VANILLA_PAIRS) == 36
+    assert len(WEAPON_PAIRS) == 4
+    assert len(FUNCTIONAL_PAIRS) == 5
+    assert len(DLC_TO_BASE_PAIRS) == 94
+    assert len(set(DLC_TO_BASE_PAIRS.values())) == 46
+    assert len(VANILLA_TO_PROTOTECH_PAIRS) == 7
+    assert len(PROTOTECH_TO_VANILLA_PAIRS) == 35
     costs = json.loads((ROOT / "data" / "block_costs.json").read_text(encoding="utf-8"))
     assert costs["metadata"]["version"] == "1.0"
     assert len(costs["blocks"]) == 48
@@ -153,7 +153,7 @@ def test_exchange_suggestions_stay_inside_authored_tables():
     }
     generator_targets = set(targets["LargeBlockSmallGenerator"])
     assert "LargeBlockLargeGenerator" in generator_targets
-    assert "LargePrototechGeneratorSmall" in generator_targets
+    assert "LargePrototechGeneratorSmall" not in generator_targets
     assert "LargePrototechReactor" not in generator_targets
 
     panel_source = (ROOT / "ui" / "selective_exchange_panel.py").read_text(encoding="utf-8")

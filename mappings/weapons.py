@@ -7,7 +7,6 @@ from mappings.registry import MappingCategory
 
 WEAPON_PAIRS = {
     "LargeGatlingTurret": "LargeAutocannonTurret",
-    "LargeInteriorTurret": "LargeCalibreTurret",
     "LargeMissileTurret": "LargeArtilleryTurret",
     "SmallGatlingGun": "SmallAutocannon",
     "SmallMissileLauncher": "SmallArtillery",

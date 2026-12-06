@@ -13,10 +13,6 @@ ARMOR_PAIRS = {
     "LargeBlockArmorSlope": "LargeHeavyBlockArmorSlope",
     "LargeBlockArmorCorner": "LargeHeavyBlockArmorCorner",
     "LargeBlockArmorCornerInv": "LargeHeavyBlockArmorCornerInv",
-    # Round armor
-    "LargeRoundArmor_Slope": "LargeHeavyRoundArmor_Slope",
-    "LargeRoundArmor_Corner": "LargeHeavyRoundArmor_Corner",
-    "LargeRoundArmor_CornerInv": "LargeHeavyRoundArmor_CornerInv",
     # 2x1 slopes and corners
     "LargeBlockArmorSlope2Base": "LargeHeavyBlockArmorSlope2Base",
     "LargeBlockArmorSlope2Tip": "LargeHeavyBlockArmorSlope2Tip",
@@ -37,20 +33,20 @@ ARMOR_PAIRS = {
     # LARGE GRID - Extended shapes (Decorative / Warfare DLC)
     # ============================================================
     # Half slope corners
-    "LargeBlockArmorHalfSlopeCorner": "LargeHeavyBlockArmorHalfSlopeCorner",
-    "LargeBlockArmorHalfSlopeCornerInverted": "LargeHeavyBlockArmorHalfSlopeCornerInverted",
+    "LargeBlockArmorHalfSlopeCorner": "LargeBlockHeavyArmorHalfSlopeCorner",
+    "LargeBlockArmorHalfSlopeCornerInverted": "LargeBlockHeavyArmorHalfSlopeCornerInverted",
     # Half corners
-    "LargeBlockArmorHalfCorner": "LargeHeavyBlockArmorHalfCorner",
+    "LargeBlockArmorHalfCorner": "LargeBlockHeavyArmorHalfCorner",
     # Half slope inverted
-    "LargeBlockArmorHalfSlopedCorner": "LargeHeavyBlockArmorHalfSlopedCorner",
-    "LargeBlockArmorHalfSlopedCornerBase": "LargeHeavyBlockArmorHalfSlopedCornerBase",
+    "LargeBlockArmorHalfSlopedCorner": "LargeBlockHeavyArmorHalfSlopedCorner",
+    "LargeBlockArmorHalfSlopedCornerBase": "LargeBlockHeavyArmorHalfSlopedCornerBase",
     # Slope transitions
-    "LargeBlockArmorSlopeTransition": "LargeHeavyBlockArmorSlopeTransition",
-    "LargeBlockArmorSlopeTransitionBase": "LargeHeavyBlockArmorSlopeTransitionBase",
-    "LargeBlockArmorSlopeTransitionTip": "LargeHeavyBlockArmorSlopeTransitionTip",
-    "LargeBlockArmorSlopeTransitionMirrored": "LargeHeavyBlockArmorSlopeTransitionMirrored",
-    "LargeBlockArmorSlopeTransitionBaseMirrored": "LargeHeavyBlockArmorSlopeTransitionBaseMirrored",
-    "LargeBlockArmorSlopeTransitionTipMirrored": "LargeHeavyBlockArmorSlopeTransitionTipMirrored",
+    "LargeBlockArmorSlopeTransition": "LargeBlockHeavyArmorSlopeTransition",
+    "LargeBlockArmorSlopeTransitionBase": "LargeBlockHeavyArmorSlopeTransitionBase",
+    "LargeBlockArmorSlopeTransitionTip": "LargeBlockHeavyArmorSlopeTransitionTip",
+    "LargeBlockArmorSlopeTransitionMirrored": "LargeBlockHeavyArmorSlopeTransitionMirrored",
+    "LargeBlockArmorSlopeTransitionBaseMirrored": "LargeBlockHeavyArmorSlopeTransitionBaseMirrored",
+    "LargeBlockArmorSlopeTransitionTipMirrored": "LargeBlockHeavyArmorSlopeTransitionTipMirrored",
     # Quarter / corner combos
     "LargeArmorQuarterBlock": "LargeHeavyArmorQuarterBlock",
     "LargeBlockArmorRoundedSlope": "LargeHeavyBlockArmorRoundedSlope",
@@ -89,20 +85,20 @@ ARMOR_PAIRS = {
     # SMALL GRID - Extended shapes (Decorative / Warfare DLC)
     # ============================================================
     # Half slope corners
-    "SmallBlockArmorHalfSlopeCorner": "SmallHeavyBlockArmorHalfSlopeCorner",
-    "SmallBlockArmorHalfSlopeCornerInverted": "SmallHeavyBlockArmorHalfSlopeCornerInverted",
+    "SmallBlockArmorHalfSlopeCorner": "SmallBlockHeavyArmorHalfSlopeCorner",
+    "SmallBlockArmorHalfSlopeCornerInverted": "SmallBlockHeavyArmorHalfSlopeCornerInverted",
     # Half corners
-    "SmallBlockArmorHalfCorner": "SmallHeavyBlockArmorHalfCorner",
+    "SmallBlockArmorHalfCorner": "SmallBlockHeavyArmorHalfCorner",
     # Half slope inverted
-    "SmallBlockArmorHalfSlopedCorner": "SmallHeavyBlockArmorHalfSlopedCorner",
-    "SmallBlockArmorHalfSlopedCornerBase": "SmallHeavyBlockArmorHalfSlopedCornerBase",
+    "SmallBlockArmorHalfSlopedCorner": "SmallBlockHeavyArmorHalfSlopedCorner",
+    "SmallBlockArmorHalfSlopedCornerBase": "SmallBlockHeavyArmorHalfSlopedCornerBase",
     # Slope transitions
-    "SmallBlockArmorSlopeTransition": "SmallHeavyBlockArmorSlopeTransition",
-    "SmallBlockArmorSlopeTransitionBase": "SmallHeavyBlockArmorSlopeTransitionBase",
-    "SmallBlockArmorSlopeTransitionTip": "SmallHeavyBlockArmorSlopeTransitionTip",
-    "SmallBlockArmorSlopeTransitionMirrored": "SmallHeavyBlockArmorSlopeTransitionMirrored",
-    "SmallBlockArmorSlopeTransitionBaseMirrored": "SmallHeavyBlockArmorSlopeTransitionBaseMirrored",
-    "SmallBlockArmorSlopeTransitionTipMirrored": "SmallHeavyBlockArmorSlopeTransitionTipMirrored",
+    "SmallBlockArmorSlopeTransition": "SmallBlockHeavyArmorSlopeTransition",
+    "SmallBlockArmorSlopeTransitionBase": "SmallBlockHeavyArmorSlopeTransitionBase",
+    "SmallBlockArmorSlopeTransitionTip": "SmallBlockHeavyArmorSlopeTransitionTip",
+    "SmallBlockArmorSlopeTransitionMirrored": "SmallBlockHeavyArmorSlopeTransitionMirrored",
+    "SmallBlockArmorSlopeTransitionBaseMirrored": "SmallBlockHeavyArmorSlopeTransitionBaseMirrored",
+    "SmallBlockArmorSlopeTransitionTipMirrored": "SmallBlockHeavyArmorSlopeTransitionTipMirrored",
     # Quarter / corner combos
     "SmallArmorQuarterBlock": "SmallHeavyArmorQuarterBlock",
     "SmallBlockArmorRoundedSlope": "SmallHeavyBlockArmorRoundedSlope",

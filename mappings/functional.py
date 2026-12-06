@@ -7,7 +7,6 @@ from mappings.registry import MappingCategory
 
 FUNCTIONAL_PAIRS = {
     "BasicAssembler": "LargeAssembler",
-    "BasicRefinery": "LargeRefinery",
     "LargeBlockSmallGenerator": "LargeBlockLargeGenerator",
     "SmallBlockSmallGenerator": "SmallBlockLargeGenerator",
     "LargeBlockSmallContainer": "LargeBlockLargeContainer",

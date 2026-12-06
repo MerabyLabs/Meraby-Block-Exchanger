@@ -88,7 +88,7 @@ Dependencies: CustomTkinter 5.x, `defusedxml`, Pillow (header logo).
 ### Convert a ship
 
 - Pick a blueprint on the left. The Convert button states how many blocks will change.
-- Categories (toggle independently): **armor** (70 light ↔ heavy pairs), **thrusters**, **weapons**, **functional**, **DLC → vanilla** (96 premium DLC → base-game pairs), and opt-in **Prototech** (23 vanilla ↔ Factorum pairs). Prototech is off by default and is **not** included when you enable every built-in category.
+- Categories (toggle independently): **armor** (67 light ↔ heavy pairs), **thrusters**, **weapons**, **functional**, **DLC → vanilla** (94 DLC → base-game pairs), and opt-in **Prototech** (7 vanilla ↔ Factorum pairs). Prototech is off by default and is **not** included when you enable every built-in category.
 - Direction: light → heavy or reverse. Armor before/after counts only use armor swaps (other categories do not fake armor totals).
 - **Convert** writes a new folder next to the original. **Undo last copy** removes that copy. **Convert all in folder** batch-converts every listed ship the same way.
 - Live **Preview** tab: before/after diff. Convert is disabled until counts are fresh after you change categories or direction.
@@ -173,12 +173,12 @@ python se_armor_replacer.py path\to\blueprint --stage-for-spawn path\to\MerabyQA
 
 | Category | Notes |
 |---|---|
-| `armor` | 70 light ↔ heavy pairs (CLI default) |
+| `armor` | 67 light ↔ heavy pairs (CLI default) |
 | `thrusters` | Vanilla thruster swaps |
 | `weapons` | Vanilla weapon swaps |
 | `functional` | Functional block swaps |
-| `dlc_substitution` | 96 DLC → base-game pairs |
-| `prototech` | Opt-in vanilla ↔ Prototech (23 pairs) |
+| `dlc_substitution` | 94 DLC → base-game pairs |
+| `prototech` | Opt-in vanilla ↔ Prototech (7 pairs) |
 
 ---
 

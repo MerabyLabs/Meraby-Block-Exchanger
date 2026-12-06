@@ -101,12 +101,10 @@ DLC_TO_BASE_PAIRS = {
     # ============================================================
     "IndustrialCockpit": "LargeBlockCockpit",
     "IndustrialCockpitSmall": "Cockpit",
-    "BuggyCockpit": "Cockpit",
+    "BuggyCockpit": "RoverCockpit",
     "CabCockpit": "Cockpit",
-    "RoverCockpit": "Cockpit",
     "WastelandCockpit": "Cockpit",
     "OpenCockpitLarge": "LargeBlockCockpit",
-    "OpenCockpitSmall": "Cockpit",
     "SubattachedCockpit": "Cockpit",
     "FreightCockpit": "LargeBlockCockpit",
     "TacticalMap": "ControlPanel",

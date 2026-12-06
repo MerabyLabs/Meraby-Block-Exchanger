@@ -175,7 +175,7 @@ class TestBlueprintConverter(unittest.TestCase):
             enabled_categories=["functional"],
             include_profiles=False,
         )
-        source = write_blueprint_dir(self.root, "Factory", ["BasicRefinery", "BasicAssembler"])
+        source = write_blueprint_dir(self.root, "Factory", ["BasicAssembler", "LargeBlockSmallGenerator"])
         _, _, converted = converter.create_converted_blueprint(source)
         self.assertEqual(converted, 2)
 
@@ -183,7 +183,7 @@ class TestBlueprintConverter(unittest.TestCase):
         source = write_blueprint_dir(
             self.root,
             "Yard",
-            ["LargeBlockLargeThrust", "LargePrototechBattery"],
+            ["LargeBlockLargeThrust", "LargePrototechBattery", "LargeJumpDrive"],
         )
         selective, _, selective_converted = self.converter.create_selective_converted_blueprint(
             source,

@@ -10,6 +10,17 @@ Portable build: `Meraby_Block_Exchanger_v{semver}.exe`, with `Meraby_Block_Excha
 
 Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block_exchanger` when AppData is not set). The `.sebx-profile` extension is also unchanged. Existing installs keep their settings and profiles.
 
+## Unreleased
+
+Conversions no longer write subtypes that Space Engineers 1 does not define. The game drops such a block when the blueprint is pasted or projected, so these pairs were deleting blocks from converted ships. Every built-in pair was checked against the block definitions of an installed SE1 1.210.014.
+
+- Armor light → heavy: 22 extended shapes (half corners, half slope corners, half sloped corners, slope transitions, large and small) now target the real heavy IDs (`LargeBlockHeavyArmor…` / `SmallBlockHeavyArmor…`). Before, those blocks vanished from the heavy copy. Round armor slope, corner and inverted corner have no heavy version in SE1, so they are left light.
+- Weapons: Interior Turret → Large Calibre Turret is removed. The two blocks have different types, so the turret was deleted.
+- Functional, reverse: Large Refinery → `BasicRefinery` is removed. `BasicRefinery` is not an SE1 block.
+- DLC → vanilla: the Buggy Cockpit now becomes the Rover Cockpit, which has the same footprint. Rover Cockpit and small Open Cockpit are base-game blocks and are no longer rewritten.
+- Upgrade to Prototech: 16 pairs that targeted Prototech blocks the game does not have are removed. Survival Sanity no longer turns the Prototech Reactor into a reactor of another block type.
+- A test now fails if any built-in pair, forward or reverse, writes a subtype missing from SE1 or changes a block's type.
+
 ## v3.2.3 (2026-09-29)
 
 Conversion copies keep Space Engineers block identity. Only the mapped subtype text changes. `scale_grid_size` swaps a leading Large/Small prefix and leaves Large or Small later in the name alone. A locked `bp.sbcB5` fails closed (`BinaryCacheError`; the CLI exits non-zero) so a stale binary cache is not reported as a successful write.
