@@ -1,5 +1,5 @@
 """
-SE Block Exchanger v3 usage examples.
+Meraby Block Exchanger usage examples.
 """
 
 from pathlib import Path

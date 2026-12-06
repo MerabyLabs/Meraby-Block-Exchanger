@@ -1,5 +1,5 @@
 """
-Generate a Meraby Labs branded icon for SE Block Exchanger.
+Generate a Meraby Labs branded icon for Meraby Block Exchanger.
 Creates app_icon.ico with the tactical hologram color scheme.
 """
 

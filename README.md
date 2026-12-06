@@ -1,33 +1,108 @@
-# Space Engineers Tactical Command (SE Block Exchanger)
+# Meraby Block Exchanger
 
-A desktop blueprint inspection and conversion tool by Meraby Labs.
+## Offline blueprint toolkit
 
-**v4.0.0 is an unreleased candidate.** SE2 native acceptance is a release blocker;
-do not treat experimental export as game-certified compatibility. See
-[compatibility and limitations](COMPATIBILITY.md) and [release notes](RELEASE_NOTES.md).
+**Version 4.0.0 (release candidate, not yet published) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. Commercial use requires a license.**
 
-## What v4 changes
+[![CI](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml)
+[![Release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml)
 
-- Identity-aware, catalog-validated SE1 conversions, including empty default subtypes.
-- 116 light/heavy armor pairs, plus supported DLC, weapon and Prototech replacements.
-  Unsafe or unavailable pairs are disabled with diagnostics.
-- Converted copies are staged atomically; existing destinations are never overwritten.
-  Undo removes only unchanged copies created during the current session.
-- Responsive Subgrids 3D preview with orbit, zoom, isolate, dissection, shell and reset
-  controls. Large scenes use explicitly reported preview simplification.
-- Shared blueprint documents, background loading, XML inspection, selective exchange,
-  analytics with catalog coverage, profiles, PB Doctor and Workshop tools.
-- CustomTkinter 6.x and complete renderer/data packaging.
-- Experimental native SE2 single-grid armor migration, with installed GUID validation
-  and explicit unsupported/loss diagnostics. No invented JSON manifest or armor fallback.
+Meraby Block Exchanger (MBX) is a Windows desktop and command-line toolkit for local Space Engineers blueprint files (`bp.sbc`).
 
-The SE1 baseline is **1.210.014**. Experimental SE2 testing targets **2.4.0.95**.
-Unknown costs are partial, not authoritative totals; PB Doctor is static advice, not
-the game's C# compiler. Full functional/modded/subgrid SE2 migration is not implemented.
+It converts blocks (light ↔ heavy armor, DLC → vanilla, weapons, Prototech), checks every swap against the Space Engineers 1 block catalog before writing, inspects programmable-block scripts, splits projector subgrids, rescales armor grids, audits PCU, mass and components, and shows the ship in a 3D subgrid view. The GUI **always writes a new copy** and never replaces an existing folder; the original ship is not changed. The CLI overwrites in place unless you pass `-o` or `--dry-run`.
+
+Not affiliated with or endorsed by Keen Software House. Space Engineers is a trademark of Keen Software House.
+
+---
+
+## License at a Glance
+
+| Use case | Allowed? |
+|---|---|
+| Personal use on your own blueprints | Yes, free |
+| Use in private community servers (non-revenue) | Yes, free |
+| Streaming / video content where MBX is a minor incidental tool | Yes, free |
+| Commercial deployment, paid services, enterprise rollout | **Requires commercial license** |
+| Bundling MBX into a paid product or paid mod pack | **Requires commercial license** |
+| Redistributing the binaries or source | **No** |
+| Forking and publishing modified versions | **No** |
+| Repackaging or mirroring releases | **No** |
+
+Full terms: see [LICENSE](LICENSE). For commercial licensing inquiries email legal@merabylabs.com. Forks and pull requests are not solicited.
+
+---
+
+## Download
+
+Builds are published only at <https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases>. The current published build is v3.2.3; 4.0.0 is not published until its [acceptance manifest](release_acceptance.json) passes.
+
+A 4.0.0 release ships:
+
+- `Meraby_Block_Exchanger_v<version>.exe` — Windows portable app (no installer)
+- `Meraby_Block_Exchanger_v<version>_Portable.zip` — the same app with a file-hash manifest
+- SHA-256 checksums for both
+
+Do not trust copies obtained from any other source. See [INSTALL](INSTALL.md) for setup, shortcuts and troubleshooting.
+
+---
+
+## What the program does
+
+### Convert a ship
+
+- Pick a blueprint on the left. The Convert button states how many blocks will change.
+- Every swap is checked against the SE1 block catalog: same footprint, a public block, and a known TypeId and subtype, including blocks whose subtype is empty (the default gatling gun, rocket launcher and turrets). A swap that would make the game drop or overlap a block is not offered.
+- Built-in categories after that check (SE1 1.210.014 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 21 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
+- **Convert** writes a new folder next to the original and refuses to replace a folder that already exists. **Undo last copy** removes that copy only if you have not changed it since.
+- After converting, MBX lists blocks it left alone: mod or unknown blocks the game may hide without their mods, and tool pairs skipped because the counterpart has another footprint.
+
+### Center tabs
+
+| Tab | What it shows |
+|---|---|
+| **Overview** | Block totals, conversion readiness, file location |
+| **Preview** | Live before/after of the current mapping and direction |
+| **XML** | Blueprint XML (truncated if huge) |
+| **Analytics** | PCU, mass, components and ores from the catalog, with coverage shown for blocks it does not know. Fix actions write a new `REPAIRED_` copy |
+| **Subgrids** | 3D view of every grid with orbit, zoom, isolate, dissection, shell and reset; falls back to a 2D map without OpenGL |
+| **SE2** | Experimental native Space Engineers 2 export for single armor grids; see [COMPATIBILITY](COMPATIBILITY.md) |
+
+### Tools menu
+
+- **Selective block exchange** — choose individual swaps instead of a whole category
+- **PB Doctor** — static checks for programmable-block C#: forbidden namespaces, `using` directives (not allowed in a PB script), missing `Main`, brace balance. Comments and strings are ignored. It is advice, not the game's compiler
+- **Split into projector subgrids**
+- **Survival Sanity** (Prototech → vanilla) and **Upgrade to Prototech** — apply the catalog-safe pairs and report the rest
+- **Harden armor around cores** and **Lightweight outer hull**
+- **Rescale large ↔ small** — single armor grids only; block coordinates are kept and every block must have a same-shape counterpart
+
+### Profiles and settings
+
+Files in `profiles/` load on startup (WeaponCore, Assertive Armaments, Build Vision). Settings and profile edits stay in `%APPDATA%\SEBlockExchanger`; that folder name and the `.sebx-profile` extension are unchanged so existing installs keep their data.
+
+---
+
+## Command line
+
+```powershell
+python se_armor_replacer.py path\to\blueprint
+python se_armor_replacer.py path\to\bp.sbc --reverse
+python se_armor_replacer.py path\to\bp.sbc --dry-run
+python se_armor_replacer.py path\to\bp.sbc -o path\to\out.sbc
+python se_armor_replacer.py path\to\bp.sbc --categories armor,dlc_substitution
+python se_armor_replacer.py --list-categories
+python se_armor_replacer.py path\to\blueprint --stage-for-spawn path\to\QA_folder
+```
+
+- Default CLI conversion is light → heavy armor, **in place**, with a `.sbc.backup` unless `--no-backup`. Use `--dry-run` first.
+- After a write, a leftover `bp.sbcB5` binary cache is removed. If it stays locked, the command fails instead of leaving a stale cache the game would load.
+- `--stage-for-spawn` copies the folder and deletes `bp.sbcB5` without changing blocks. Exit code 2 means non-vanilla subtypes are present.
+
+---
 
 ## Run from source
 
-Use Python **3.11 or 3.12** in a virtual environment:
+Requires **Windows 10/11** and **Python 3.11 or 3.12**.
 
 ```powershell
 python -m venv .venv
@@ -35,25 +110,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe gui_standalone.py
 ```
 
-SEBX discovers `%APPDATA%\SpaceEngineers\Blueprints\local`; use Browse to choose
-another root. A missing root produces a nonblocking empty state. Select a blueprint,
-inspect its tabs, and choose conversion categories in the Convert sidebar.
-The original blueprint remains unchanged; output is a separately named folder.
+Keyboard: `Ctrl+O` browse, `Ctrl+R` convert, `Ctrl+Z` undo, `F5` refresh.
 
-`Ctrl+O`: browse root; `Ctrl+R`: convert; `Ctrl+Z`: undo; `F5`: refresh.
-
-## Candidate packaging
-
-`build_exe.bat` uses the shared PyInstaller specification and creates
-`SE_Tactical_Command_v4.0.0.exe` plus `SE_Tactical_Command_v4.0.0_Portable.zip`.
-The archive includes a file-hash manifest and a separate SHA-256 checksum. These
-names describe build outputs, not a claim that v4 has been published.
-
-Published versions are on [GitHub Releases](https://github.com/MerabyLabs/SE-Block-Exchanger/releases).
-See [INSTALL](INSTALL.md) for setup, shortcuts and troubleshooting. The release
-workflow refuses publication unless the acceptance manifest passes.
-
-## Validation
+### Validation
 
 ```powershell
 python tools/check_runtime.py
@@ -61,15 +120,18 @@ python -m pytest -q
 python tools/check_package.py
 ```
 
-CI runs the complete legacy and v4 suites on Python 3.11/3.12, Windows and Linux,
-with Ruff, core/renderer mypy, import/compile and catalog/package checks. Live Windows
-and native SE2 results remain separate acceptance gates.
+`tools/build_se1_catalog.py <SpaceEngineers install>` re-exports `data/se1_catalog.json` (identifiers, footprints, PCU and component counts only) from an installed game.
 
-## License
+---
 
-Free for personal, non-commercial use under [LICENSE](LICENSE). Commercial use
-requires a separate license; redistribution rights are governed by that file.
-Space Engineers is a trademark of Keen Software House. This fan-made tool is not
-affiliated with Keen Software House.
+## How files are written
 
-(c) 2025–2026 Meraby Labs.
+Conversions are staged in a temporary folder and published with one rename, so an interrupted run leaves no half-written `bp.sbc`. XML is parsed with `defusedxml`. Report security issues privately to Meraby Labs (do not open a public issue for vulnerabilities).
+
+---
+
+## Trademarks and ownership
+
+"Meraby Labs", the Meraby Labs logo, and "Meraby Block Exchanger" are trademarks of Meraby Labs. All other trademarks are the property of their respective owners.
+
+© 2025-2026 Meraby Labs. All Rights Reserved. See [LICENSE](LICENSE) for full terms.

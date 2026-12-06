@@ -19,7 +19,7 @@ RUNTIME_FILES = (
     "blueprint_mod_warning.py",
     "mapping_profiles.py", "app_settings.py", "update_checker.py", "safe_xml.py", "engine_compat.py",
     "resource_paths.py", "runtime_selftest.py", "version.py", "requirements.txt", "launch.bat",
-    "SE Tactical Command.bat", "Create Desktop Shortcut.bat", "create_desktop_shortcut.ps1",
+    "launch_gui.bat", "Create Desktop Shortcut.bat", "create_desktop_shortcut.ps1",
     "README.md", "INSTALL.md", "COMPATIBILITY.md", "RELEASE_NOTES.md", "release_acceptance.json",
     "LICENSE", "logo.png",
 )
@@ -35,12 +35,12 @@ def create_release_package(output_dir: Path = Path("dist"), *, source_root: Path
     source = (source_root or Path(__file__).resolve().parent).resolve()
     output = Path(output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    name = f"SE_Tactical_Command_v{__version__}_Portable"
+    name = f"Meraby_Block_Exchanger_v{__version__}_Portable"
     target = output / f"{name}.zip"
     checksum = output / f"{name}.zip.sha256"
     if target.exists() or checksum.exists():
         raise FileExistsError(f"Release artifact already exists: {target}")
-    executable = output / f"SE_Tactical_Command_v{__version__}.exe"
+    executable = output / f"Meraby_Block_Exchanger_v{__version__}.exe"
     if require_exe and not executable.is_file():
         raise FileNotFoundError(f"Build the matching executable first: {executable}")
     missing = [p for p in (*RUNTIME_DIRS, *RUNTIME_FILES) if not (source / p).exists()]

@@ -12,7 +12,5 @@ example_usage.py        export-ignore
 convert_icon.py         export-ignore
 generate_icon.py        export-ignore
 package_release.py      export-ignore
-DEVELOPMENT_PLAN.md     export-ignore
-Code Citations.md       export-ignore
 *.spec                  export-ignore
 

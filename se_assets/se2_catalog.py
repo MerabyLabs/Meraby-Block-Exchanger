@@ -132,7 +132,7 @@ class SE2Catalog:
         digest = fingerprint.hexdigest()
         install_key = hashlib.sha256(str(self.install.resolve()).encode()).hexdigest()[:16]
         cache_base = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / ".cache")))
-        cache = cache_base / "SETacticalCommand" / f"se2-catalog-v1-{install_key}.json"
+        cache = cache_base / "SEBlockExchanger" / f"se2-catalog-v1-{install_key}.json"
         cached = None
         if use_cache:
             try:

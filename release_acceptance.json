@@ -1,17 +1,21 @@
 {
   "version": "4.0.0",
   "status": "HOLD",
-  "se1_baseline": "1.210.014 / Steam 24675677",
-  "se2_baseline": "2.4.0.95 / Steam 24993846",
+  "se1_baseline": "1.210.014 / Steam 24675677 (1.211 Warfare 3 re-export pending)",
+  "se2_baseline": "2.4.0.95 / Steam 24993846 (native export not re-verified on current SE2)",
   "checks": {
-    "unified_python311": {"status": "PASS", "evidence": ["artifacts/pytest311-final.xml: 328 passed", "CI run 33700759077: Ubuntu and Windows matrix passed"]},
-    "unified_python312": {"status": "PASS", "evidence": ["artifacts/pytest312-final.xml: 328 passed", "CI run 33700759077: Ubuntu and Windows matrix passed"]},
-    "catalog_validation": {"status": "PASS", "evidence": ["tools/check_runtime.py: 79 files compiled; 1,503 SE1 definitions; enabled mappings validated", "artifacts/runtime-selftest-final.json: shader compile passed"]},
-    "live_app_and_3d": {"status": "PENDING", "evidence": ["Restarted source app showed nonblocking missing-root empty state", "artifacts/runtime-selftest-final.json: OpenGL 3.3/NVIDIA renderer and shader compile passed", "artifacts/live-fixture-appdata/large-xml-final.json: isolated 28 MiB XML parsed with four grids in 1.879 seconds", "Desktop interaction sweep was interrupted by the computer-use usage limit; no full live interaction claim"]},
-    "source_blueprint_hashes": {"status": "PASS", "evidence": ["artifacts/live-fixture-appdata/hash-verification-final.json: four source/copy SHA-256 pairs unchanged"]},
-    "clean_windows_package": {"status": "PASS", "evidence": ["artifacts/frozen-selftest-package-final2.json: final packaged executable self-test passed with 4.0.0 metadata and native-export UI fix", "artifacts/release-v4.0.0-final2/SE_Tactical_Command_v4.0.0_Portable.zip.sha256: e3c732f2b06d405ed8a9f452bc670ba930a2ec49b5dc2fb78bb7102d3226a148", "tools/check_package.py: clean extracted imports passed"]},
-    "se2_single_grid_open_save_reopen": {"status": "BLOCKED", "evidence": ["artifacts/native-se2-v7/evidence/serialization-report.json: authentic EntityBundle/snapshot serialization passed; in_game_acceptance=NOT_RUN", "SpaceEngineers2_260902_182312_271_34396.log: prior Current fixture failed snapshot validation; corrected V7 fixture was not opened because desktop automation hit its usage limit"]},
-    "se2_subgrid_diagnostics": {"status": "PASS", "evidence": ["artifacts/native-se2-v7/subgrid-diagnostics.json: MSGhome and SKP - SPACE DOCK 1 fail closed with one-grid/subgrid and unsupported-block diagnostics"]}
+    "unified_python311": {"status": "PENDING", "evidence": []},
+    "unified_python312": {"status": "PENDING", "evidence": ["Local run 2026-12-06 on the merged MBX tree: 388 passed under xvfb; CI run pending"]},
+    "catalog_validation": {"status": "PASS", "evidence": ["tools/check_runtime.py on the merged MBX tree: 1,503 SE1 definitions; registered mappings validated"]},
+    "live_app_and_3d": {"status": "PENDING", "evidence": []},
+    "source_blueprint_hashes": {"status": "PENDING", "evidence": []},
+    "clean_windows_package": {"status": "PENDING", "evidence": ["tools/check_package.py clean-import check passed on Linux; Windows frozen build pending"]},
+    "se2_single_grid_open_save_reopen": {"status": "PENDING", "evidence": []},
+    "se2_subgrid_diagnostics": {"status": "PENDING", "evidence": []}
   },
-  "blockers": ["Native SE2 single-grid open/place/save/reopen acceptance has not passed. Do not tag or publish.", "Full live UI interaction sweep (including 3D controls and conversion/undo) is not certified because desktop automation hit its usage limit."]
+  "blockers": [
+    "Re-export the SE1 catalog from 1.211 (Warfare 3) and re-run catalog validation.",
+    "Windows live sweep of the merged MBX build: conversion, undo, analytics repair copy, PB Doctor, selective exchange, 3D view.",
+    "Native SE2 export: open, place, save and reopen on the current SE2 build, or ship it marked experimental."
+  ]
 }

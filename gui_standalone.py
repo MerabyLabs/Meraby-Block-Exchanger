@@ -8,7 +8,7 @@ def main():
     import argparse
     from version import __version__
 
-    parser = argparse.ArgumentParser(description="SE Tactical Command")
+    parser = argparse.ArgumentParser(description="Meraby Block Exchanger")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--self-test", metavar="REPORT_JSON", help="Verify packaged imports, data and renderer without opening the app")
     args = parser.parse_args()

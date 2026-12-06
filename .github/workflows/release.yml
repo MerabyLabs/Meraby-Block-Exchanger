@@ -49,13 +49,13 @@ jobs:
       - name: Build executable
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean SE_Tactical_Command.spec
+          python -m PyInstaller --noconfirm --clean Meraby_Block_Exchanger.spec
 
       - name: Verify frozen runtime and shaders
         shell: pwsh
         run: |
           $version = python -c "from version import __version__; print(__version__)"
-          $exe = (Resolve-Path "dist/SE_Tactical_Command_v$version.exe").Path
+          $exe = (Resolve-Path "dist/Meraby_Block_Exchanger_v$version.exe").Path
           $report = Join-Path $env:RUNNER_TEMP "sebx-frozen-selftest.json"
           $probe = Start-Process -FilePath $exe -ArgumentList @('--self-test', $report) -WindowStyle Hidden -PassThru -Wait
           if ($probe.ExitCode -ne 0) { throw "Frozen runtime check failed" }

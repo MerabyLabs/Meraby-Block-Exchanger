@@ -1,5 +1,5 @@
 """
-Convert logo image to app_icon.ico and related files for the SE Block Exchanger.
+Convert logo image to app_icon.ico and related files for Meraby Block Exchanger.
 Accepts logo.png, logo.jpeg, or logo.jpg as input.
 Requires: pip install Pillow
 Usage: python convert_icon.py

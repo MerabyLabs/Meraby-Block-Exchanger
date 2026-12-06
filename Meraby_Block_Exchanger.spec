@@ -7,8 +7,8 @@ from version import __version__
 version_parts = tuple(int(p) for p in __version__.split('.')) + (0,)
 version_info = VSVersionInfo(ffi=FixedFileInfo(filevers=version_parts, prodvers=version_parts,
     mask=0x3f, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0, 0)), kids=[
-    StringFileInfo([StringTable('040904B0', [StringStruct('FileDescription', 'SE Tactical Command'),
-        StringStruct('FileVersion', __version__), StringStruct('ProductName', 'SE Tactical Command'),
+    StringFileInfo([StringTable('040904B0', [StringStruct('FileDescription', 'Meraby Block Exchanger'),
+        StringStruct('FileVersion', __version__), StringStruct('ProductName', 'Meraby Block Exchanger'),
         StringStruct('ProductVersion', __version__)])]), VarFileInfo([VarStruct('Translation', [1033, 1200])])])
 
 icon_file = 'app_icon.ico' if os.path.exists('app_icon.ico') else 'NONE'

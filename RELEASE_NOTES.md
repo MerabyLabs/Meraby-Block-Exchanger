@@ -10,16 +10,33 @@ Portable build: `Meraby_Block_Exchanger_v{semver}.exe`, with `Meraby_Block_Excha
 
 Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block_exchanger` when AppData is not set). The `.sebx-profile` extension is also unchanged. Existing installs keep their settings and profiles.
 
-## Unreleased
+## v4.0.0 (unreleased candidate)
 
-Conversions no longer write subtypes that Space Engineers 1 does not define. The game drops such a block when the blueprint is pasted or projected, so these pairs were deleting blocks from converted ships. Every built-in pair was checked against the block definitions of an installed SE1 1.210.014.
+v4 replaces the v3 conversion engine. Every swap is now checked against the Space Engineers 1 block catalog before it is written, so a conversion can no longer write a block the game drops or one that overlaps its neighbours. It keeps all of 3.2.2 and 3.2.3 (Meraby branding, block identity, locked `bp.sbcB5` failing closed, honest SE2 export labels) and the 3.2.x GUI fixes. Not released: see `release_acceptance.json` for the open gates.
 
-- Armor light → heavy: 22 extended shapes (half corners, half slope corners, half sloped corners, slope transitions, large and small) now target the real heavy IDs (`LargeBlockHeavyArmor…` / `SmallBlockHeavyArmor…`). Before, those blocks vanished from the heavy copy. Round armor slope, corner and inverted corner have no heavy version in SE1, so they are left light.
-- Weapons: Interior Turret → Large Calibre Turret is removed. The two blocks have different types, so the turret was deleted.
-- Functional, reverse: Large Refinery → `BasicRefinery` is removed. `BasicRefinery` is not an SE1 block.
-- DLC → vanilla: the Buggy Cockpit now becomes the Rover Cockpit, which has the same footprint. Rover Cockpit and small Open Cockpit are base-game blocks and are no longer rewritten.
-- Upgrade to Prototech: 16 pairs that targeted Prototech blocks the game does not have are removed. Survival Sanity no longer turns the Prototech Reactor into a reactor of another block type.
-- A test now fails if any built-in pair, forward or reverse, writes a subtype missing from SE1 or changes a block's type.
+### Conversions
+
+- Each pair is checked by object-builder type plus subtype against the SE1 catalog (1,503 definitions from 1.210.014, shipped as derived identifiers only). A pair whose target is missing, or whose footprint differs, is left out and reported. The built-in categories after that check: armor 116 light ↔ heavy pairs, DLC → vanilla 21, weapons 1, opt-in Prototech 1.
+- The v3 tables wrote 46 pairs that SE1 does not define, which deleted those blocks from converted ships. They are fixed or removed: the heavy versions of 22 extended armor shapes now use the real `LargeBlockHeavyArmor…` / `SmallBlockHeavyArmor…` IDs, Interior Turret → Large Calibre Turret and Large Refinery → `BasicRefinery` are gone, the Buggy Cockpit becomes the Rover Cockpit, and Prototech pairs to blocks the game lacks are removed.
+- A swap that changes a block's type now rewrites its `xsi:type` too.
+- Survival Sanity and Upgrade to Prototech apply the safe pairs and list the skipped ones instead of failing the whole ship.
+- Converted copies are staged and then published, never overwrite an existing folder, and keep their own blueprint name. Undo will not delete a copy you edited after converting.
+- Grid-size scaling is limited to single armor grids and keeps cell coordinates.
+
+### Analysis and tools
+
+- Analytics show block coverage and partial totals instead of counting unknown blocks as zero.
+- A 3D viewer renders the blueprint from the catalog's block sizes.
+- PB Doctor refuses `using` directives, which in-game scripts cannot compile.
+
+### Space Engineers 2 (experimental)
+
+- A native SE2 EntityBundle writer covers 16 armor variants on one grid. Anything else fails with a named reason. It has not passed an in-game open, place, save and reopen check, so treat it as experimental. For whole ships, Keen's own Grid Exporter mod is the supported path (`GridExport.txt` into `%APPDATA%\SpaceEngineers2\SE1GridsToImport`).
+
+### Build
+
+- CustomTkinter 6.x. NumPy, ModernGL, Pillow, shaders, catalogs and the renderer are packaged through one PyInstaller spec.
+- CI on Python 3.11 and 3.12 runs ruff, mypy, the catalog check, a clean package check and a frozen runtime probe.
 
 ## v3.2.3 (2026-09-29)
 

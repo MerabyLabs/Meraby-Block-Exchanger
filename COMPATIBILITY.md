@@ -54,7 +54,7 @@ No numeric readiness percentage is used as compatibility certification.
 
 Single-grid acceptance and subgrid rejection must be reported separately. The
 [official August 2026 SE2 notes](https://2.spaceengineersgame.com/space-engineers-2-smoother-stable-faster/)
-still describe incomplete subgrid projection/copy-paste support. SEBX does not claim
+still describe incomplete subgrid projection/copy-paste support. MBX does not claim
 to remove that game limitation.
 
 ## 3D preview and runtime
