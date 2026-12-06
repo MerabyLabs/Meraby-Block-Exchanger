@@ -7,10 +7,10 @@ from __future__ import annotations
 import csv
 import json
 import xml.etree.ElementTree as ET
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Set
+from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 import safe_xml
 from resource_paths import resource_path
@@ -60,6 +60,22 @@ class BlueprintAnalyticsResult:
     mass_total: float
     grid_size: str
     health_issues: List[HealthIssue] = field(default_factory=list)
+    known_block_count: int = 0
+    estimated_block_count: int = 0
+    cost_source: str = "Local cost database"
+    assembler_efficiency: float = 1.0
+
+    @property
+    def coverage_text(self) -> str:
+        missing = max(0, self.block_count - self.known_block_count - self.estimated_block_count)
+        return (f"{self.cost_source}: {self.known_block_count:,}/{self.block_count:,} catalog-matched; "
+                f"{self.estimated_block_count:,} estimated; {missing:,} unknown. "
+                f"Ingots use the game's recipes at {self.assembler_efficiency:g}x assembler efficiency; "
+                "ore and refining times are estimates.")
+
+    @property
+    def is_complete(self) -> bool:
+        return self.block_count == self.known_block_count and self.block_count > 0
 
 
 @dataclass
@@ -90,6 +106,7 @@ class ConversionComparison:
     before_mass: float
     after_mass: float
     mass_delta: float
+    coverage_notes: str = "Coverage not supplied; totals may be partial."
 
 
 class BlockCostDatabase:
@@ -101,6 +118,7 @@ class BlockCostDatabase:
         self.component_to_ingot: Dict[str, Dict[str, float]] = {}
         self.ore_yields: Dict[str, float] = {}
         self.blocks: Dict[str, Dict] = {}
+        self._infer_cache: Dict[str, Optional[Dict]] = {}
         if not self.file_path.exists():
             return
         with open(self.file_path, "r", encoding="utf-8") as handle:
@@ -114,7 +132,11 @@ class BlockCostDatabase:
     def get_block(self, subtype: str) -> Optional[Dict]:
         if subtype in self.blocks:
             return self.blocks[subtype]
-        return self._infer_cost(subtype)
+        if subtype in self._infer_cache:
+            return self._infer_cache[subtype]
+        inferred = self._infer_cost(subtype)
+        self._infer_cache[subtype] = inferred
+        return inferred
 
     def known_block_ids(self) -> List[str]:
         return sorted(self.blocks.keys())
@@ -133,14 +155,18 @@ class BlockCostDatabase:
             return "weapons"
         return "utility"
 
-    def component_to_ingot_totals(self, components: Dict[str, int]) -> Dict[str, float]:
+    def component_to_ingot_totals(
+        self, components: Dict[str, int], assembler_efficiency: float = 1.0
+    ) -> Dict[str, float]:
+        """Ingots to build ``components``. Divide by the world's assembler efficiency (1x realistic, 3x survival default)."""
+        efficiency = max(float(assembler_efficiency), 1e-9)
         ingots: Dict[str, float] = defaultdict(float)
         for component, qty in components.items():
             conversion = self.component_to_ingot.get(component)
             if not conversion:
                 continue
             for ingot, per_component in conversion.items():
-                ingots[ingot] += qty * float(per_component)
+                ingots[ingot] += qty * float(per_component) / efficiency
         return dict(ingots)
 
     def ingot_to_ore_totals(self, ingots: Dict[str, float]) -> Dict[str, float]:
@@ -198,11 +224,100 @@ class BlockCostDatabase:
         return None
 
 
+_NEIGHBOR_DELTAS = (
+    (1, 0, 0),
+    (-1, 0, 0),
+    (0, 1, 0),
+    (0, -1, 0),
+    (0, 0, 1),
+    (0, 0, -1),
+)
+
+
+def occupied_mins_in_cube_blocks(cube_blocks: ET.Element) -> Set[Tuple[int, int, int]]:
+    """Min cells already used by cubes in this CubeBlocks list."""
+    occupied: Set[Tuple[int, int, int]] = set()
+    for block in cube_blocks:
+        min_elem = block.find("Min")
+        if min_elem is None:
+            min_elem = block.find("{*}Min")
+        if min_elem is None:
+            occupied.add((0, 0, 0))
+            continue
+        occupied.add(
+            (
+                int(float(min_elem.attrib.get("x", 0))),
+                int(float(min_elem.attrib.get("y", 0))),
+                int(float(min_elem.attrib.get("z", 0))),
+            )
+        )
+    return occupied
+
+
+def first_free_min(occupied: Iterable[Tuple[int, int, int]]) -> Tuple[int, int, int]:
+    """Prefer origin; otherwise the first empty neighbor of the occupied blob."""
+    taken = {(int(x), int(y), int(z)) for x, y, z in occupied}
+    origin = (0, 0, 0)
+    if origin not in taken:
+        return origin
+    seen = {origin}
+    queue = deque([origin])
+    while queue:
+        x, y, z = queue.popleft()
+        for dx, dy, dz in _NEIGHBOR_DELTAS:
+            nxt = (x + dx, y + dy, z + dz)
+            if nxt in seen:
+                continue
+            if nxt not in taken:
+                return nxt
+            seen.add(nxt)
+            queue.append(nxt)
+    return (1, 0, 0)
+
+
 class BlueprintAnalyticsEngine:
     """Performs analytics, health audits, and conversion cost comparisons."""
 
-    def __init__(self, cost_db_path: Optional[Path] = None):
+    def __init__(
+        self,
+        cost_db_path: Optional[Path] = None,
+        assembler_efficiency: float = 1.0,
+        pcu_limit: int = 0,
+        block_limit: int = 0,
+    ):
         self.db = BlockCostDatabase(cost_db_path or resource_path("data", "block_costs.json"))
+        self.assembler_efficiency = assembler_efficiency
+        # Server limits for the whole blueprint; 0 turns a check off.
+        self.pcu_limit = pcu_limit
+        self.block_limit = block_limit
+        self.cost_source = "Local cost database"
+        if cost_db_path is None:
+            self._load_catalog_costs()
+
+    def _load_catalog_costs(self) -> None:
+        from se_assets.compatibility import baseline_catalog, catalog_payload
+        catalog = baseline_catalog()
+        payload = catalog_payload()
+        masses = payload["component_masses"]
+        self.cost_source = f"SE1 {payload['version']} catalog"
+        # Recipe amounts from the game's Blueprints.sbc replace the hand-made approximations.
+        if payload.get("component_recipes"):
+            self.db.component_to_ingot = {k: dict(v) for k, v in payload["component_recipes"].items()}
+        if payload.get("ore_yields"):
+            self.db.ore_yields = dict(payload["ore_yields"])
+        for definition in catalog.definitions.values():
+            token = definition.subtype_id or definition.key
+            previous = self.db.get_block(token) or {}
+            category = previous.get("category", "utility")
+            if "Armor" in token:
+                category = "armor"
+            self.db.blocks[token] = {
+                "pcu": definition.pcu,
+                "mass": sum(masses.get(c, 0.0) * n for c, n in definition.components.items()),
+                "components": definition.components,
+                "category": category,
+                "catalog_verified": all(c in masses for c in definition.components),
+            }
 
     def analyze_blueprint(self, blueprint_file: Path) -> BlueprintAnalyticsResult:
         tree = safe_xml.parse(blueprint_file)
@@ -213,42 +328,102 @@ class BlueprintAnalyticsEngine:
 
     def analyze_root(self, root: ET.Element, *, blueprint_name: str) -> BlueprintAnalyticsResult:
         grid_size = self._detect_grid_size(root)
-
-        blocks = list(safe_xml.iter_cube_blocks(root))
         subtype_counts: Dict[str, int] = Counter()
+        thruster_forwards: Dict[str, int] = Counter()
+        raw_count = 0
+        grids = safe_xml.iter_cube_grids(root)
+        if grids:
+            blocks = []
+            for grid in grids:
+                blocks.extend(safe_xml.iter_blocks_in_grid(grid))
+        else:
+            blocks = root.findall(".//CubeBlocks/MyObjectBuilder_CubeBlock") or root.findall(
+                ".//MyObjectBuilder_CubeBlock"
+            )
+        for block in blocks:
+            raw_count += 1
+            subtype = self._get_block_subtype(block)
+            if not subtype:
+                continue
+            subtype_counts[subtype] += 1
+            if "thrust" in subtype.lower():
+                orientation = block.find("BlockOrientation")
+                if orientation is not None:
+                    forward = orientation.attrib.get("Forward")
+                    if forward:
+                        thruster_forwards[forward] += 1
+        return self.analyze_counts(
+            subtype_counts,
+            blueprint_name=blueprint_name,
+            grid_size=grid_size,
+            thruster_forwards=thruster_forwards,
+            block_count=raw_count,
+        )
+
+    def analyze_counts(
+        self,
+        subtype_counts: Mapping[str, int],
+        *,
+        blueprint_name: str,
+        grid_size: str = "Unknown",
+        thruster_forwards: Optional[Mapping[str, int]] = None,
+        thruster_count: Optional[int] = None,
+        block_count: Optional[int] = None,
+    ) -> BlueprintAnalyticsResult:
         component_totals: Dict[str, int] = defaultdict(int)
         category_totals: Dict[str, int] = defaultdict(int)
         unknown_subtypes: Set[str] = set()
         pcu_total = 0
         mass_total = 0.0
+        counted: Dict[str, int] = {}
+        known = estimated = 0
 
-        for block in blocks:
-            subtype = self._get_block_subtype(block)
-            if not subtype:
+        for subtype, raw_count in subtype_counts.items():
+            count = int(raw_count)
+            if count <= 0 or not subtype:
                 continue
-            subtype_counts[subtype] += 1
-
+            counted[subtype] = counted.get(subtype, 0) + count
             block_cost = self.db.get_block(subtype)
             if not block_cost:
                 unknown_subtypes.add(subtype)
-                category_totals["unknown"] += 1
+                category_totals["unknown"] += count
                 continue
-
             category = block_cost.get("category", "utility")
-            category_totals[category] += 1
-            pcu_total += int(block_cost.get("pcu", 0))
-            mass_total += float(block_cost.get("mass", 0.0))
+            if block_cost.get("catalog_verified", subtype in self.db.blocks):
+                known += count
+            else:
+                estimated += count
+            category_totals[category] += count
+            pcu_total += int(block_cost.get("pcu", 0)) * count
+            mass_total += float(block_cost.get("mass", 0.0)) * count
             for component, qty in block_cost.get("components", {}).items():
-                component_totals[component] += int(qty)
+                component_totals[component] += int(qty) * count
 
-        ingot_totals = self.db.component_to_ingot_totals(component_totals)
+        ingot_totals = self.db.component_to_ingot_totals(component_totals, self.assembler_efficiency)
         ore_totals = self.db.ingot_to_ore_totals(ingot_totals)
-        issues = self._run_health_audit(root, subtype_counts, sorted(unknown_subtypes))
+        issues = self._run_health_audit(
+            None,
+            counted,
+            sorted(unknown_subtypes),
+            thruster_forwards=thruster_forwards,
+            thruster_count=thruster_count,
+        )
 
+        named_total = sum(counted.values())
+        total_blocks = named_total if block_count is None else max(int(block_count), named_total)
+        unnamed = max(0, total_blocks - named_total)
+        if unnamed:
+            category_totals["unknown"] += unnamed
+        if known < total_blocks:
+            issues.append(HealthIssue(SEVERITY_WARNING, "partial_cost_coverage",
+                f"Costs are partial: {known:,}/{total_blocks:,} blocks have catalog costs.",
+                "Unknown blocks are excluded; inferred values are estimates. Check coverage before ordering materials."))
+        issues.extend(self._limit_issues(counted, pcu_total, total_blocks))
+        issues.extend(self._dlc_issues(counted))
         return BlueprintAnalyticsResult(
             blueprint_name=blueprint_name,
-            block_count=sum(subtype_counts.values()),
-            block_counts=dict(sorted(subtype_counts.items())),
+            block_count=total_blocks,
+            block_counts=dict(sorted(counted.items())),
             category_counts=dict(sorted(category_totals.items())),
             unknown_subtypes=sorted(unknown_subtypes),
             component_totals=dict(sorted(component_totals.items())),
@@ -258,7 +433,55 @@ class BlueprintAnalyticsEngine:
             mass_total=round(mass_total, 2),
             grid_size=grid_size,
             health_issues=issues,
+            known_block_count=known,
+            estimated_block_count=estimated,
+            cost_source=self.cost_source,
+            assembler_efficiency=self.assembler_efficiency,
         )
+
+    def top_pcu_blocks(self, counted: Mapping[str, int], limit: int = 5) -> List[Tuple[str, int]]:
+        totals = []
+        for token, count in counted.items():
+            cost = self.db.get_block(token)
+            if cost:
+                totals.append((token, int(cost.get("pcu", 0)) * int(count)))
+        return sorted((t for t in totals if t[1] > 0), key=lambda item: item[1], reverse=True)[:limit]
+
+    def _limit_issues(self, counted: Mapping[str, int], pcu_total: int, total_blocks: int) -> List[HealthIssue]:
+        issues: List[HealthIssue] = []
+        top = ", ".join(f"{token} ({pcu:,} PCU)" for token, pcu in self.top_pcu_blocks(counted))
+        if self.pcu_limit and pcu_total > self.pcu_limit:
+            issues.append(HealthIssue(
+                SEVERITY_ERROR, "over_pcu_limit",
+                f"PCU {pcu_total:,} is over the server limit of {self.pcu_limit:,} by {pcu_total - self.pcu_limit:,}.",
+                f"Biggest PCU users: {top or 'none known'}. Armor swaps do not change PCU; remove or merge functional blocks."))
+        if self.block_limit and total_blocks > self.block_limit:
+            issues.append(HealthIssue(
+                SEVERITY_ERROR, "over_block_limit",
+                f"{total_blocks:,} blocks is over the server limit of {self.block_limit:,} by {total_blocks - self.block_limit:,}.",
+                "Larger armor shapes or fewer decorative blocks bring the count down; swaps keep the count the same."))
+        return issues
+
+    def _dlc_issues(self, counted: Mapping[str, int]) -> List[HealthIssue]:
+        try:
+            from mappings.dlc_substitution import dlc_free_pairs
+            from se_assets.compatibility import baseline_catalog
+            from se_assets.dlc_free import dlc_counts
+        except Exception:  # pragma: no cover - analytics must not fail on the DLC check
+            return []
+        report = dlc_counts(counted, baseline_catalog(), dlc_free_pairs())
+        if not report.dlc_blocks:
+            return []
+        needs = ", ".join(f"{name} ({count:,})" for name, count in report.by_dlc.most_common())
+        replaceable = sum(report.replaceable.values())
+        kept = sum(report.kept.values())
+        suggestion = (f"Create a DLC-free copy: {replaceable:,} can become same-size base-game blocks"
+                      + (f"; {kept:,} have no base-game twin and stay." if kept else "."))
+        if not replaceable:
+            suggestion = "None of these have a same-size base-game twin, so players need the DLC to paste them."
+        return [HealthIssue(SEVERITY_WARNING, "needs_dlc",
+                            f"{report.dlc_blocks:,} blocks need DLC: {needs}.", suggestion,
+                            fix_id="dlc_free" if replaceable else None)]
 
     def compare_conversion_cost(
         self,
@@ -282,6 +505,7 @@ class BlueprintAnalyticsEngine:
         after_pcu = 0
         after_mass = 0.0
         block_changes: Dict[str, int] = {}
+        after_known = 0
 
         for subtype, count in result.block_counts.items():
             target_subtype = mapping.get(subtype, subtype)
@@ -291,6 +515,8 @@ class BlueprintAnalyticsEngine:
             block_cost = self.db.get_block(target_subtype)
             if not block_cost:
                 continue
+            if block_cost.get("catalog_verified"):
+                after_known += count
             after_pcu += int(block_cost.get("pcu", 0)) * count
             after_mass += float(block_cost.get("mass", 0.0)) * count
             for component, qty in block_cost.get("components", {}).items():
@@ -300,7 +526,7 @@ class BlueprintAnalyticsEngine:
         before_ingots = result.ingot_totals
         before_ores = result.ore_totals
 
-        after_ingots = self.db.component_to_ingot_totals(after_components)
+        after_ingots = self.db.component_to_ingot_totals(after_components, self.assembler_efficiency)
         after_ores = self.db.ingot_to_ore_totals(after_ingots)
 
         component_delta = self._int_delta(before_components, after_components)
@@ -325,6 +551,8 @@ class BlueprintAnalyticsEngine:
             before_mass=result.mass_total,
             after_mass=round(after_mass, 2),
             mass_delta=round(after_mass - result.mass_total, 2),
+            coverage_notes=(result.coverage_text + f" After conversion: {after_known:,}/{result.block_count:,} catalog-matched. "
+                            "Deltas exclude unknown costs; ore and ingot figures are estimates."),
         )
 
     @staticmethod
@@ -333,6 +561,7 @@ class BlueprintAnalyticsEngine:
         destination.parent.mkdir(parents=True, exist_ok=True)
         with open(destination, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
+            writer.writerow(["Coverage", comparison.coverage_notes])
             writer.writerow(["Metric", "Before", "After", "Delta"])
             writer.writerow(["PCU", comparison.before_pcu, comparison.after_pcu, comparison.pcu_delta])
             writer.writerow(["Mass", comparison.before_mass, comparison.after_mass, comparison.mass_delta])
@@ -377,6 +606,7 @@ class BlueprintAnalyticsEngine:
         destination.parent.mkdir(parents=True, exist_ok=True)
         lines: List[str] = []
         lines.append(f"Mode: {comparison.mode}")
+        lines.append(comparison.coverage_notes)
         lines.append(f"PCU: {comparison.before_pcu} -> {comparison.after_pcu} (delta {comparison.pcu_delta:+d})")
         lines.append(
             f"Mass: {comparison.before_mass:.2f} -> {comparison.after_mass:.2f} "
@@ -412,19 +642,22 @@ class BlueprintAnalyticsEngine:
 
         grid_size = self._detect_grid_size(root)
 
-        if fix_id == "add_control_block":
+        if fix_id in ("add_control_block", "add_cockpit", "add_control"):
             subtype = "LargeBlockCockpit" if grid_size == "Large" else "SmallBlockCockpit"
             block_type = "MyObjectBuilder_Cockpit"
-        elif fix_id == "add_power_block":
+        elif fix_id in ("add_power_block", "add_power"):
             subtype = "LargeBlockBatteryBlock" if grid_size == "Large" else "SmallBlockBatteryBlock"
             block_type = "MyObjectBuilder_BatteryBlock"
         else:
             return False
 
+        free = first_free_min(occupied_mins_in_cube_blocks(cube_blocks))
         new_block = ET.SubElement(cube_blocks, "MyObjectBuilder_CubeBlock")
         new_block.set("{http://www.w3.org/2001/XMLSchema-instance}type", block_type)
         ET.SubElement(new_block, "SubtypeName").text = subtype
-        ET.SubElement(new_block, "Min").attrib.update({"x": "0", "y": "0", "z": "0"})
+        ET.SubElement(new_block, "Min").attrib.update(
+            {"x": str(free[0]), "y": str(free[1]), "z": str(free[2])}
+        )
         ET.SubElement(new_block, "BlockOrientation").attrib.update(
             {"Forward": "Forward", "Up": "Up"}
         )
@@ -438,13 +671,9 @@ class BlueprintAnalyticsEngine:
 
     @staticmethod
     def _get_block_subtype(block: ET.Element) -> Optional[str]:
-        subtype_name = block.find("SubtypeName")
-        if subtype_name is not None and subtype_name.text:
-            return subtype_name.text.strip()
-        subtype_id = block.find("SubtypeId")
-        if subtype_id is not None and subtype_id.text:
-            return subtype_id.text.strip()
-        return None
+        from se_assets.block_identity import BlockIdentity
+        identity = BlockIdentity.from_block(block)
+        return identity.token if identity.subtype_id or identity.type_id != "CubeBlock" else None
 
     @staticmethod
     def _detect_grid_size(root: ET.Element) -> str:
@@ -465,9 +694,11 @@ class BlueprintAnalyticsEngine:
 
     def _run_health_audit(
         self,
-        root: ET.Element,
+        root: Optional[ET.Element],
         subtype_counts: Dict[str, int],
         unknown_subtypes: List[str],
+        thruster_forwards: Optional[Mapping[str, int]] = None,
+        thruster_count: Optional[int] = None,
     ) -> List[HealthIssue]:
         issues: List[HealthIssue] = []
         subtype_keys = list(subtype_counts.keys())
@@ -506,7 +737,24 @@ class BlueprintAnalyticsEngine:
                 )
             )
 
-        thruster_balance = self._thruster_balance(root)
+        inferred_thrusters = sum(
+            int(count) for subtype, count in subtype_counts.items() if "thrust" in subtype.lower()
+        )
+        if thruster_forwards is not None:
+            oriented = sum(int(v) for v in thruster_forwards.values())
+            n_blocks = max(inferred_thrusters, oriented)
+            if thruster_count is not None:
+                n_blocks = max(n_blocks, int(thruster_count))
+            thruster_balance = self._thruster_balance_from_dirs(
+                Counter(thruster_forwards),
+                n_blocks,
+            )
+        elif root is not None:
+            thruster_balance = self._thruster_balance(root)
+        elif inferred_thrusters >= 6:
+            thruster_balance = self._thruster_balance_from_dirs({}, inferred_thrusters)
+        else:
+            thruster_balance = None
         if thruster_balance:
             issues.append(
                 HealthIssue(
@@ -545,15 +793,20 @@ class BlueprintAnalyticsEngine:
             forward = orientation.attrib.get("Forward")
             if forward:
                 directions[forward] += 1
+        return self._thruster_balance_from_dirs(directions, thruster_blocks)
 
+    @staticmethod
+    def _thruster_balance_from_dirs(directions: Mapping[str, int], thruster_blocks: int) -> Optional[str]:
         if thruster_blocks < 6:
             return None
-
-        missing = [direction for direction in ("Forward", "Backward", "Up", "Down", "Left", "Right") if directions[direction] == 0]
+        missing = [
+            direction
+            for direction in ("Forward", "Backward", "Up", "Down", "Left", "Right")
+            if int(directions.get(direction, 0)) == 0
+        ]
         if missing:
             return f"Thrusters are missing in direction(s): {', '.join(missing)}."
-
-        counts = [directions[d] for d in ("Forward", "Backward", "Up", "Down", "Left", "Right")]
+        counts = [int(directions.get(d, 0)) for d in ("Forward", "Backward", "Up", "Down", "Left", "Right")]
         if min(counts) == 0:
             return None
         if max(counts) / min(counts) >= 2.5:
@@ -561,47 +814,97 @@ class BlueprintAnalyticsEngine:
         return None
 
 
+    @staticmethod
+    def calculate_refining_time(ore_totals: Dict[str, float], refinery_speed_mult: float = 1.0) -> Dict[str, float]:
+        """
+        Calculates required refining time in seconds for each ore type based on vanilla Space Engineers
+        standard refinery throughput rates (kg/s).
+        """
+        # Vanilla base processing rates (kg/s)
+        ORE_RATES = {
+            "iron": 20.0,
+            "nickel": 2.0,
+            "silicon": 5.0,
+            "cobalt": 0.3,
+            "magnesium": 0.14,
+            "silver": 0.1,
+            "gold": 0.08,
+            "platinum": 0.005,
+            "uranium": 0.004,
+            "stone": 20.0,
+        }
+        mult = max(0.1, refinery_speed_mult)
+        times: Dict[str, float] = {}
+        for ore, amount in ore_totals.items():
+            rate = ORE_RATES.get(ore.removesuffix(" Ore").lower(), 1.0) * mult
+            times[ore] = round(amount / rate, 1) if rate > 0 else 0.0
+        return times
+
+    @staticmethod
+    def generate_tim_config(component_totals: Dict[str, int]) -> str:
+        """Generates configuration string for TIM (Taleden's Inventory Master) LCD displays."""
+        lines = ["// TIM Inventory Master Autocrafting Target List"]
+        lines.append("!TIM-CLEAR")
+        for comp, count in sorted(component_totals.items()):
+            lines.append(f"Component:{comp.replace(' ', '')}:{count}")
+        return "\n".join(lines)
+
+    @staticmethod
+    def generate_isy_config(component_totals: Dict[str, int]) -> str:
+        """Generates configuration string for Isy's Inventory Manager autocrafting."""
+        lines = ["// Isy's Inventory Manager (IIM) Autocrafting Targets", "// Paste into Custom Data of your Autocrafting LCD"]
+        lines.append("[Autocrafting]")
+        for comp, count in sorted(component_totals.items()):
+            lines.append(f"{comp}={count}")
+        return "\n".join(lines)
+
+    @classmethod
+    def generate_survival_bom_report(cls, result: BlueprintAnalyticsResult) -> str:
+        """Generates a rich, structured Bill of Materials markdown document for survival shipyards."""
+        refining_times = cls.calculate_refining_time(result.ore_totals)
+        total_refine_sec = sum(refining_times.values())
+        hours = int(total_refine_sec // 3600)
+        minutes = int((total_refine_sec % 3600) // 60)
+
+        lines = [
+            f"# 🏗️ SURVIVAL BILL OF MATERIALS: {result.blueprint_name.upper()}",
+            f"**Total Blocks**: {result.block_count:,} | **PCU**: {result.pcu_total:,} | **Dry Mass**: {result.mass_total:,.1f} kg",
+            f"**Est. Total Single-Refinery Refining Time**: {hours}h {minutes}m ({total_refine_sec:,.0f}s)",
+            f"**Assembler efficiency**: {result.assembler_efficiency:g}x (ingots scale with your world setting) | **Costs**: {result.cost_source}",
+            "",
+            "## ⛏️ RAW ORE EXTRACTION REQUIREMENTS",
+            "| Ore Type | Required Ingot (kg) | Estimated Raw Ore Needed (kg) | Refine Time (1x) |",
+            "| :--- | :--- | :--- | :--- |",
+        ]
+
+        for ore, amount in sorted(result.ore_totals.items()):
+            ingot_val = result.ingot_totals.get(ore.removesuffix(" Ore"), 0.0)
+            sec = refining_times.get(ore, 0.0)
+            m = int(sec // 60)
+            s = int(sec % 60)
+            t_str = f"{m}m {s}s" if m < 60 else f"{m//60}h {m%60}m"
+            lines.append(f"| **{ore.capitalize()}** | {ingot_val:,.1f} kg | **{amount:,.1f} kg** | {t_str} |")
+
+        lines.extend([
+            "",
+            "## 📦 FABRICATED COMPONENT CHECKLIST",
+            "| Component | Quantity Needed |",
+            "| :--- | :--- |",
+        ])
+
+        for comp, qty in sorted(result.component_totals.items(), key=lambda x: x[1], reverse=True):
+            lines.append(f"| {comp} | **{qty:,}** |")
+
+        return "\n".join(lines)
+
 def compute_se2_readiness(block_counts: Dict[str, int]) -> SE2Readiness:
-    """
-    Score a blueprint for Space Engineers 2 / VRage 3 transition risk.
-
-    DLC reskins, programmable blocks, and mechanical subgrids each reduce
-    the score. The floor is 20 so even dense grids remain comparable.
-    """
-    dlc_count = 0
-    script_count = 0
-    subgrid_count = 0
-
-    for subtype, qty in block_counts.items():
-        subtype_lower = subtype.lower()
-        if any(keyword in subtype_lower for keyword in DLC_KEYWORDS):
-            dlc_count += qty
-        if "programmable" in subtype_lower:
-            script_count += qty
-        if any(keyword in subtype_lower for keyword in MECHANICAL_KEYWORDS):
-            subgrid_count += qty
-
-    score = 100
-    score -= min(25, dlc_count * 5)
-    score -= min(25, script_count * 10)
-    score -= min(30, subgrid_count * 15)
-    score = max(20, score)
-
-    if score >= 90:
-        status = "OPTIMAL"
-    elif score >= 60:
-        status = "STABLE"
-    elif score >= 40:
-        status = "COMPLEX"
-    else:
-        status = "FRAGILE"
-
+    """Legacy summary API. Counts cannot certify native engine compatibility."""
     return SE2Readiness(
-        dlc_count=dlc_count,
-        script_count=script_count,
-        subgrid_count=subgrid_count,
-        score=score,
-        status=status,
+        dlc_count=sum(n for s, n in block_counts.items() if any(k in s.lower() for k in DLC_KEYWORDS)),
+        script_count=sum(n for s, n in block_counts.items() if "programmable" in s.lower()),
+        subgrid_count=sum(n for s, n in block_counts.items() if any(k in s.lower() for k in MECHANICAL_KEYWORDS)),
+        score=0,
+        status="NOT_VALIDATED",
     )
 
 

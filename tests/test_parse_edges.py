@@ -128,8 +128,9 @@ def test_scale_does_not_copy_a_prefix_onto_a_different_subtype_id(tmp_path: Path
     dest, _scanned, converted = BlueprintConverter(include_profiles=False).scale_grid_size(folder, "Small")
     text = (dest / "bp.sbc").read_text(encoding="utf-8")
     assert converted == 1
-    assert "SmallBlockArmorBlock" in text
-    assert "WidgetSmBlock" in text
+    # Identity comes from SubtypeName (the block the game builds); the
+    # mismatched SubtypeId is never prefix-scaled on its own.
+    assert "<SubtypeName>SmallBlockArmorBlock</SubtypeName>" in text
     assert "SmallWidgetSmBlock" not in text
 
 

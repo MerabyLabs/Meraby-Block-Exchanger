@@ -4,7 +4,7 @@ Mapping category registry and validation.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 
@@ -32,6 +32,7 @@ class MappingCategory:
     source: str = "built-in"
     enabled_by_default: bool = True
     tags: Tuple[str, ...] = field(default_factory=tuple)
+    validation_issues: Tuple[str, ...] = field(default_factory=tuple)
 
     def reverse_pairs(self) -> Dict[str, str]:
         return {target: source for source, target in self.pairs.items()}
@@ -177,7 +178,7 @@ class MappingRegistry:
             raise MappingValidationError("Category name cannot be empty")
         if not category.description or not category.description.strip():
             raise MappingValidationError(f"Category '{category.name}' is missing a description")
-        if not isinstance(category.pairs, dict) or not category.pairs:
+        if not isinstance(category.pairs, dict) or (not category.pairs and not category.validation_issues):
             raise MappingValidationError(f"Category '{category.name}' has no mapping pairs")
         cls.validate_pairs(category.pairs)
 
@@ -229,12 +230,14 @@ def coerce_mergeable_categories(
         return ["armor"], False
     try:
         registry.build_mapping(reverse=False, enabled_categories=requested)
-    except MappingValidationError:
+    except (MappingValidationError, KeyError):
+        # KeyError: a saved category that no longer exists (renamed or removed).
         return ["armor"], True
     return list(requested), False
 
 
-def build_registry(include_builtin: bool = True) -> MappingRegistry:
+def build_registry(include_builtin: bool = True, catalog=None) -> MappingRegistry:
+
     """
     Build a registry with built-in categories.
     """
@@ -273,5 +276,12 @@ def build_registry(include_builtin: bool = True) -> MappingRegistry:
                 tags=PROTOTECH_TAGS,
             )
         )
+        from se_assets.compatibility import baseline_catalog, validate_mapping
+        checked_catalog = catalog if catalog is not None else baseline_catalog()
+        for category in registry.list_categories():
+            valid, issues = validate_mapping(category.pairs, checked_catalog)
+            registry.register(replace(category, pairs=valid,
+                enabled_by_default=category.enabled_by_default and bool(valid),
+                validation_issues=tuple(f"{i.source} -> {i.target}: {i.reason}" for i in issues)), overwrite=True)
     return registry
 

@@ -40,9 +40,12 @@ class Header(ctk.CTkFrame):
         self._on_open_profiles = on_open_profiles
         self._on_show_changelog = on_show_changelog
         self._recent_lookup = {}
+        self._compact = None
+        self.grid_columnconfigure(0, weight=1)
 
         brand_frame = ctk.CTkFrame(self, fg_color="transparent")
-        brand_frame.pack(side="left", padx=(14, 0), pady=10)
+        self._brand_frame = brand_frame
+        brand_frame.grid(row=0, column=0, sticky="w", padx=(14, 0), pady=10)
 
         self._logo_image = None
         try:
@@ -84,7 +87,8 @@ class Header(ctk.CTkFrame):
         ).pack(anchor="w", pady=(2, 0))
 
         actions = ctk.CTkFrame(self, fg_color="transparent")
-        actions.pack(side="right", padx=12, pady=10)
+        self._actions_frame = actions
+        actions.grid(row=0, column=1, sticky="e", padx=12, pady=10)
 
         self.bp_count_label = ctk.CTkLabel(
             actions, text="No blueprints yet",
@@ -141,6 +145,20 @@ class Header(ctk.CTkFrame):
             corner_radius=8,
             command=self._on_rescan,
         ).pack(side="left", padx=3)
+
+        self.bind("<Configure>", self._reflow, add="+")
+
+    def _reflow(self, event):
+        """Keep every header action visible when the default window is narrow."""
+        required = self._brand_frame.winfo_reqwidth() + self._actions_frame.winfo_reqwidth() + 50
+        compact = event.width < required
+        if compact == self._compact:
+            return
+        self._compact = compact
+        self._actions_frame.grid_configure(
+            row=1 if compact else 0, column=0 if compact else 1,
+            columnspan=2 if compact else 1, pady=(0, 10) if compact else 10,
+        )
 
     def _outline_button(self, parent, text, color, width, command):
         ctk.CTkButton(

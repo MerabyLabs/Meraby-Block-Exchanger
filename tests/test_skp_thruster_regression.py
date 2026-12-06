@@ -35,6 +35,8 @@ ARMOR_DELTAS = {
     "LargeHeavyHalfSlopeArmorBlock": (49, 55),
     "LargeArmorPanelLight": (2, 0),
     "LargeArmorPanelHeavy": (1, 3),
+    "LargeBlockArmorSlopedCornerTip": (2, 0),
+    "LargeBlockHeavyArmorSlopedCornerTip": (14, 16),
 }
 
 
@@ -128,7 +130,7 @@ def test_gui_armor_light_to_heavy_preserves_skp_thrusters(tmp_path: Path):
     dest, scanned, converted = converter.create_heavy_armor_blueprint(source)
 
     assert scanned == 966
-    assert converted == 40
+    assert converted == 42
     assert not (dest / "bp.sbcB5").exists()
     assert (source / "bp.sbcB5").exists()
     assert converter.removed_binary_cache is True
@@ -153,7 +155,7 @@ def test_cli_armor_light_to_heavy_preserves_skp_thrusters(tmp_path: Path):
     scanned, converted = replacer.process_blueprint(str(source), create_backup=False)
 
     assert scanned == 966
-    assert converted == 40
+    assert converted == 42
     assert replacer.binary_cache_removed is True
     assert not (source / "bp.sbcB5").exists()
     text = (source / "bp.sbc").read_text(encoding="utf-8")

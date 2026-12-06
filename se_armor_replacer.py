@@ -18,6 +18,8 @@ from mappings import MappingRegistry, build_registry
 from mappings.armor import ARMOR_PAIRS
 from resource_paths import bundled_profiles_dir
 from version import __version__
+from se_assets.block_identity import BlockIdentity, XSI_TYPE
+from se_assets.compatibility import baseline_catalog, compile_mapping, conversion_catalog, resolve_token
 
 
 class BinaryCacheError(OSError):
@@ -95,12 +97,16 @@ class ArmorBlockReplacer:
         registry: Optional[MappingRegistry] = None,
         include_profiles: bool = True,
         profile_dir: Optional[Path] = None,
+        catalog=None,
     ):
         self.verbose = verbose
         self.reverse = reverse
         self.replacements_made = 0
         self.blocks_scanned = 0
         self.change_log: List[Tuple[str, str]] = []
+        self.catalog = catalog or baseline_catalog()
+        self._catalog_override = catalog
+        self.validation_issues: List[str] = []
         self.mod_subtype_counts: Dict[str, int] = {}
         self.mod_block_warning = ""
         self.binary_cache_removed = False
@@ -231,41 +237,38 @@ class ArmorBlockReplacer:
 
         selected_set = set(selected_subtypes) if selected_subtypes is not None else None
 
-        for block in safe_xml.iter_cube_blocks(root):
-            self.blocks_scanned += 1
-            subtype_name = block.find("SubtypeName")
-            subtype_id = block.find("SubtypeId")
-            name_text = subtype_name.text.strip() if subtype_name is not None and subtype_name.text else ""
-            id_text = subtype_id.text.strip() if subtype_id is not None and subtype_id.text else ""
-            # SubtypeName is the block the game builds. A different SubtypeId
-            # must not rewrite that name into a mapped vanilla block.
-            if name_text:
-                current_subtype = name_text if name_text in effective_mapping else None
-            elif id_text and id_text in effective_mapping:
-                current_subtype = id_text
-            else:
-                current_subtype = None
-
-            if current_subtype is None:
-                continue
-
-            if selected_set is not None and current_subtype not in selected_set:
-                continue
-
-            new_subtype = effective_mapping[current_subtype]
-            self.change_log.append((current_subtype, new_subtype))
-            self.log(f"[MAP] {current_subtype} -> {new_subtype}")
-
+        compiled, issues = compile_mapping(effective_mapping, self.catalog)
+        invalid = {issue.source: issue.reason for issue in issues}
+        self.validation_issues = []
+        planned = []
+        for cube_blocks in root.findall(".//{*}CubeBlocks"):
+            for block in list(cube_blocks):
+                self.blocks_scanned += 1
+                identity = BlockIdentity.from_block(block)
+                if XSI_TYPE not in block.attrib and identity.type_id == "CubeBlock" and identity.subtype_id:
+                    inferred = resolve_token(identity.subtype_id, self.catalog)
+                    if inferred:
+                        identity = BlockIdentity(inferred.type_id, inferred.subtype_id)
+                token = identity.token
+                if selected_set is not None and not {token, identity.key}.intersection(selected_set):
+                    continue
+                if token in invalid or identity.key in invalid:
+                    self.validation_issues.append(f"{identity.key}: {invalid.get(token, invalid.get(identity.key))}")
+                    continue
+                target = compiled.get(identity)
+                if target is None:
+                    if token in effective_mapping or identity.key in effective_mapping:
+                        self.validation_issues.append(f"{identity.key}: source object-builder type does not match the catalog")
+                    continue
+                planned.append((block, identity, target))
+        if self.validation_issues:
+            raise ValueError("Unsupported mappings:\n" + "\n".join(sorted(set(self.validation_issues))))
+        for block, identity, target in planned:
+            self.change_log.append((identity.token, target.token))
+            self.log(f"[MAP] {identity.key} -> {target.key}")
             if not dry_run:
-                if name_text:
-                    if subtype_name is not None:
-                        subtype_name.text = new_subtype
-                    if subtype_id is not None and id_text == name_text:
-                        subtype_id.text = new_subtype
-                elif subtype_id is not None:
-                    subtype_id.text = new_subtype
+                target.apply(block)
             replacements += 1
-
         return replacements
 
     def process_blueprint(
@@ -289,6 +292,8 @@ class ArmorBlockReplacer:
         self.mod_subtype_counts = {}
         self.mod_block_warning = ""
         self.binary_cache_removed = False
+
+        self.catalog = self._catalog_override or conversion_catalog()
 
         try:
             tree = safe_xml.parse(input_file)
@@ -412,6 +417,52 @@ def _emit_armor_mod_warning(replacer: ArmorBlockReplacer) -> None:
     print("\n" + warning, file=sys.stderr)
 
 
+def _resolve_bp_file(raw: str) -> Path:
+    path = Path(raw)
+    return path / "bp.sbc" if path.is_dir() else path
+
+
+def _print_dlc_leftovers(args, replacer: "ArmorBlockReplacer") -> None:
+    from se_assets.compatibility import baseline_catalog
+    from se_assets.dlc_free import scan_blueprint_dlc
+
+    target = _resolve_bp_file(args.output or args.input)
+    if args.dry_run:
+        target = _resolve_bp_file(args.input)
+    report = scan_blueprint_dlc(target, baseline_catalog(), replacer.mapping)
+    if args.dry_run:
+        print("\n" + "\n".join(report.summary_lines()))
+        return
+    leftover = scan_blueprint_dlc(target, baseline_catalog(), {})
+    print("\n" + "\n".join(leftover.summary_lines()))
+
+
+def _report_cli(args) -> int:
+    from blueprint_analytics import BlueprintAnalyticsEngine
+
+    if not args.input:
+        print("Error: --report needs a blueprint path", file=sys.stderr)
+        return 1
+    bp_file = _resolve_bp_file(args.input)
+    if not bp_file.is_file():
+        print(f"Error: blueprint not found: {bp_file}", file=sys.stderr)
+        return 1
+    engine = BlueprintAnalyticsEngine(
+        assembler_efficiency=args.assembler_efficiency,
+        pcu_limit=max(0, args.pcu_limit),
+        block_limit=max(0, args.block_limit),
+    )
+    result = engine.analyze_blueprint(bp_file)
+    print(engine.generate_survival_bom_report(result))
+    print("")
+    print(result.coverage_text)
+    for issue in result.health_issues:
+        print(f"[{issue.severity}] {issue.message}")
+        print(f"    {issue.suggestion}")
+    over = any(i.code in ("over_pcu_limit", "over_block_limit") for i in result.health_issues)
+    return 3 if over else 0
+
+
 def _split_categories(raw: Optional[str], use_all: bool) -> Optional[List[str]]:
     if use_all:
         return ["all"]
@@ -472,6 +523,24 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--dlc-free",
+        action="store_true",
+        help="Swap DLC blocks for same-size base-game variants and list the ones that stay",
+    )
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="Print a build report (components, ingots, PCU, DLC, server limits) and exit",
+    )
+    parser.add_argument("--pcu-limit", type=int, default=0, help="Server PCU limit for --report (0 = none)")
+    parser.add_argument("--block-limit", type=int, default=0, help="Server block limit for --report (0 = none)")
+    parser.add_argument(
+        "--assembler-efficiency",
+        type=float,
+        default=1.0,
+        help="World assembler efficiency for --report ingot totals (1 = realistic)",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"Meraby Block Exchanger {__version__}",
@@ -482,7 +551,12 @@ def main() -> int:
     if args.stage_for_spawn:
         return _stage_for_spawn_cli(args)
 
+    if args.report:
+        return _report_cli(args)
+
     categories = _split_categories(args.categories, args.all_categories)
+    if args.dlc_free:
+        categories = ["dlc_substitution"]
 
     try:
         replacer = ArmorBlockReplacer(
@@ -564,6 +638,8 @@ def main() -> int:
 
         if replacements == 0:
             print("\nNo matching mapped blocks were found for the selected categories.")
+        if args.dlc_free:
+            _print_dlc_leftovers(args, replacer)
         _emit_armor_mod_warning(replacer)
         return 0
     except FileNotFoundError as exc:

@@ -12,15 +12,14 @@ from __future__ import annotations
 import re
 from typing import List, Tuple
 
-
-from pb_doctor.whitelist_rules import FORBIDDEN_NAMESPACES, mask_csharp_non_code
+from pb_doctor.whitelist_rules import mask_csharp_non_code
 
 
 class ScriptFixer:
     """Automated C# Ingame Script repair and modernization engine."""
 
-    USING_LINE_REGEX = re.compile(
-        r"^\s*using\s+([^;]+);\s*$",
+    ALL_USINGS_REGEX = re.compile(
+        r"^\s*using\s+[^;]+;\s*",
         re.MULTILINE,
     )
 
@@ -95,23 +94,11 @@ public void Main(string argument, UpdateType updateSource) {
         fixes: List[str] = []
         code = raw_code
 
-        # 1. Strip only sandbox-forbidden using directives (keep System, VRage, etc.)
-        def _keep_or_drop_using(match: re.Match) -> str:
-            target = match.group(1).strip()
-            if cls._is_forbidden_using(target):
-                return ""
-            return match.group(0)
-
-        stripped = 0
-        for match in cls.USING_LINE_REGEX.finditer(code):
-            if cls._is_forbidden_using(match.group(1).strip()):
-                stripped += 1
-        if stripped:
-            code = cls.USING_LINE_REGEX.sub(_keep_or_drop_using, code)
-            code = re.sub(r"\n{3,}", "\n\n", code)
-            fixes.append(
-                f"Removed {stripped} forbidden 'using' directive(s) (IO/threading/net/reflection)."
-            )
+        # 1. Strip using directives (not valid inside in-game PB code)
+        usings_found = cls.ALL_USINGS_REGEX.findall(code)
+        if usings_found:
+            code = cls.ALL_USINGS_REGEX.sub("", code)
+            fixes.append(f"Stripped {len(usings_found)} 'using' directive(s) for in-game PB compatibility.")
 
         # 2. Check and fix missing Main() (ignore comments and string literals)
         masked = mask_csharp_non_code(code)
@@ -127,41 +114,21 @@ public void Main(string argument, UpdateType updateSource) {
             code = constructor_stub + code
             fixes.append("Added standard public Program() constructor with UpdateFrequency.")
 
-        # 4. Fix unbalanced braces (ignore comments and string literals)
-        structure = mask_csharp_non_code(code)
-        open_braces = structure.count("{")
-        close_braces = structure.count("}")
+        # 4. Fix unbalanced braces
+        structural = mask_csharp_non_code(code)
+        open_braces = structural.count("{")
+        close_braces = structural.count("}")
         if open_braces > close_braces:
             diff = open_braces - close_braces
             code = code.rstrip() + "\n" + ("}" * diff) + "\n"
             fixes.append(f"Appended {diff} missing closing brace(s) '}}'.")
 
         # 5. Fix unmatched #region / #endregion
-        structure = mask_csharp_non_code(code)
-        open_regions = len(re.findall(r"^\s*#region\b", structure, re.MULTILINE))
-        close_regions = len(re.findall(r"^\s*#endregion\b", structure, re.MULTILINE))
+        open_regions = len(re.findall(r"^\s*#region\b", code, re.MULTILINE))
+        close_regions = len(re.findall(r"^\s*#endregion\b", code, re.MULTILINE))
         if open_regions > close_regions:
             diff = open_regions - close_regions
             code = code.rstrip() + "\n" + ("#endregion\n" * diff)
             fixes.append(f"Appended {diff} missing '#endregion' directive(s).")
 
         return code.strip(), fixes
-
-    @staticmethod
-    def _using_target_namespace(clause: str) -> str:
-        text = clause.strip()
-        if text.startswith("static "):
-            text = text[7:].strip()
-        if "=" in text:
-            text = text.split("=", 1)[1].strip()
-        if text.startswith("global::"):
-            text = text[8:]
-        return text
-
-    @classmethod
-    def _is_forbidden_using(cls, target: str) -> bool:
-        namespace = cls._using_target_namespace(target)
-        for ns in FORBIDDEN_NAMESPACES:
-            if namespace == ns or namespace.startswith(ns + "."):
-                return True
-        return False

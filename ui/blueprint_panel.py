@@ -1,9 +1,49 @@
 """Left panel with searchable blueprint card list."""
 
 import customtkinter as ctk
-from typing import List, Optional, Callable
+from typing import List, Optional, Callable, Sequence
 from ui.theme import TacticalTheme
 from ui.widgets.blueprint_card import BlueprintCard
+
+
+def highlight_cards_by_visible_index(cards, selected_indices) -> None:
+    """Highlight by each card's visible index, not its position in `_cards`."""
+    selected = set(selected_indices)
+    for card in cards:
+        card.set_selected(getattr(card, "index", -1) in selected)
+
+
+def blueprint_matches_search(bp, search: str) -> bool:
+    query = (search or "").lower()
+    if not query:
+        return True
+    return query in (bp.name or "").lower() or query in (bp.display_name or "").lower()
+
+
+def search_pack_order(cards, blueprints, search: str) -> List:
+    """Matching cards in original list order — pack() without before= scrambles this."""
+    ordered = []
+    for card, bp in zip(cards, blueprints):
+        if blueprint_matches_search(bp, search):
+            ordered.append(card)
+    return ordered
+
+
+def blueprint_for_card(blueprints: Sequence, card):
+    """Resolve the ship from the card path, never from a remapped visible index."""
+    path = getattr(getattr(card, "bp_info", None), "path", None)
+    if path is not None:
+        for bp in blueprints:
+            if bp.path == path:
+                return bp
+    return getattr(card, "bp_info", None)
+
+
+def visible_index_for_path(blueprints: Sequence, path) -> int:
+    for index, bp in enumerate(blueprints):
+        if bp.path == path:
+            return index
+    return -1
 
 
 class BlueprintPanel(ctk.CTkFrame):
@@ -42,6 +82,8 @@ class BlueprintPanel(ctk.CTkFrame):
         ctk.CTkLabel(
             header,
             text="Select a ship to preview what will change",
+            wraplength=235,
+            justify="left",
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_GRAY,
         ).pack(anchor="w", pady=(2, 0))
@@ -61,7 +103,7 @@ class BlueprintPanel(ctk.CTkFrame):
             recent_row,
             values=["(none)"],
             variable=self.recent_var,
-            width=230,
+            width=165,
             fg_color=TacticalTheme.BG_DARK,
             button_color=TacticalTheme.BG_GLASS,
             button_hover_color=TacticalTheme.CYAN_DIM,
@@ -103,6 +145,15 @@ class BlueprintPanel(ctk.CTkFrame):
 
     def set_blueprints(self, blueprints):
         """Populate the card list with blueprint data."""
+        if (
+            self._cards
+            and len(self._cards) == len(blueprints)
+            and all(self._cards[i].bp_info.path == blueprints[i].path for i in range(len(blueprints)))
+        ):
+            self._blueprints = blueprints
+            for card, bp in zip(self._cards, blueprints):
+                card.update_info(bp)
+            return
         self._blueprints = blueprints
         self._selected_indices.clear()
         self._rebuild_cards(blueprints)
@@ -125,6 +176,7 @@ class BlueprintPanel(ctk.CTkFrame):
             ctk.CTkLabel(
                 empty,
                 text="Open your Space Engineers Blueprints folder\nto convert ships without touching XML.",
+                wraplength=210,
                 font=TacticalTheme.FONT_SMALL,
                 text_color=TacticalTheme.TEXT_GRAY,
                 justify="center",
@@ -152,8 +204,22 @@ class BlueprintPanel(ctk.CTkFrame):
             card.pack(fill="x", padx=4, pady=3)
             self._cards.append(card)
 
-    def _handle_card_select(self, index: int, multi: bool = False):
+    def _handle_card_select(self, card_or_index, multi: bool = False):
         """Handle card selection, supporting multi-select with Ctrl."""
+        visible = self._get_visible_blueprints()
+        if hasattr(card_or_index, "bp_info"):
+            bp = blueprint_for_card(self._blueprints, card_or_index)
+            if bp is None:
+                return
+            index = visible_index_for_path(visible, bp.path)
+            if index < 0:
+                return
+        else:
+            index = int(card_or_index)
+            if index < 0 or index >= len(visible):
+                return
+            bp = visible[index]
+
         if multi:
             if index in self._selected_indices:
                 self._selected_indices.discard(index)
@@ -162,36 +228,30 @@ class BlueprintPanel(ctk.CTkFrame):
         else:
             self._selected_indices = {index}
 
-        for i, card in enumerate(self._cards):
-            card.set_selected(i in self._selected_indices)
+        highlight_cards_by_visible_index(self._cards, self._selected_indices)
 
-        visible = self._get_visible_blueprints()
-        if index < len(visible) and self._on_select:
-            self._on_select(visible[index])
+        if self._on_select:
+            self._on_select(bp)
 
     def _on_search(self):
-        """Filter cards based on search text."""
-        search = self.search_var.get().lower()
-        if not search:
+        """Filter cards based on search text without destroying widgets."""
+        if not self._cards:
             self._rebuild_cards(self._blueprints)
             return
-
-        filtered = [
-            bp for bp in self._blueprints
-            if search in bp.name.lower() or search in bp.display_name.lower()
-        ]
+        search = self.search_var.get()
         self._selected_indices.clear()
-        self._rebuild_cards(filtered)
+        for card in self._cards:
+            card.pack_forget()
+            card.index = -1
+        packed = search_pack_order(self._cards, self._blueprints, search)
+        for visible, card in enumerate(packed):
+            card.index = visible
+            card.pack(fill="x", padx=4, pady=3)
 
     def _get_visible_blueprints(self):
         """Return the currently visible (possibly filtered) blueprints."""
-        search = self.search_var.get().lower()
-        if not search:
-            return self._blueprints
-        return [
-            bp for bp in self._blueprints
-            if search in bp.name.lower() or search in bp.display_name.lower()
-        ]
+        search = self.search_var.get()
+        return [bp for bp in self._blueprints if blueprint_matches_search(bp, search)]
 
     def get_selected_blueprints(self):
         """Return list of currently selected blueprint infos."""
@@ -221,10 +281,15 @@ class BlueprintPanel(ctk.CTkFrame):
         if self._on_recent_select:
             self._on_recent_select(name)
 
-    def select_blueprint_by_name(self, name: str) -> bool:
+    def select_blueprint_by_name(self, name: str, notify: bool = True) -> bool:
         visible = self._get_visible_blueprints()
         for idx, bp in enumerate(visible):
             if bp.display_name == name or bp.name == name:
-                self._handle_card_select(idx, multi=False)
+                if notify:
+                    self._handle_card_select(idx, multi=False)
+                else:
+                    self._selected_indices = {idx}
+                    for i, card in enumerate(self._cards):
+                        card.set_selected(card.index == idx)
                 return True
         return False

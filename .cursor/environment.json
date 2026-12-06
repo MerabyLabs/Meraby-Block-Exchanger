@@ -1,0 +1,4 @@
+{
+  "name": "Meraby Block Exchanger",
+  "install": "bash .cursor/install.sh"
+}

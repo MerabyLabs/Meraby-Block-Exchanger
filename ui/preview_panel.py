@@ -23,8 +23,75 @@ from blueprint_analytics import (
 from subgrid_engine.hierarchy_parser import MultiGridStructure
 from ui.labels import category_label
 from ui.theme import TacticalTheme
+from se_assets.cube_catalog import CubeBlockCatalog
+from se_assets.mesh_cache import MeshLibrary
+from se_render.scene_graph import PreviewScene
 from ui.widgets.grid_tree import GridHierarchyView
-from ui.widgets.ship_canvas import ShipCanvas, VoxelBlock
+from blueprint_document import subgrids_ui_applies
+from ui.widgets.ship_preview import ShipPreviewHost
+
+
+def subgrids_same_ship_is_noop(
+    *,
+    path,
+    current_path,
+    scene,
+    pending_scene,
+    structure,
+    pending_structure,
+    rendered_for,
+    revision,
+) -> bool:
+    """Same-ship Subgrids tab revisit must not bump revision or rebuild 3D."""
+    if path is None or current_path is None:
+        return False
+    if str(path) != str(current_path):
+        return False
+    if scene is not pending_scene or structure is not pending_structure:
+        return False
+    if rendered_for is None:
+        return False
+    return int(rendered_for) == int(revision)
+
+
+def subgrids_already_showing(*, path, current_path, preview) -> bool:
+    """True when begin_switch would only flicker chrome for the ship already on screen."""
+    if path is None or current_path is None or preview is None:
+        return False
+    if str(path) != str(current_path):
+        return False
+    if getattr(preview, "_switching", False):
+        return False
+    if getattr(preview, "_mesh_ready", False):
+        return True
+    if getattr(preview, "_mode", "") != "2d":
+        return False
+    canvas = getattr(preview, "ship_canvas", None)
+    return bool(getattr(canvas, "blocks", None))
+
+
+def subgrids_map_payload(will_show_3d: bool, doc):
+    """Tk-safe 2D/3D payload. Never reads doc.voxels (that walk belongs on a worker)."""
+    if doc is None:
+        return None, None
+    blocks = getattr(doc, "_map_blocks", None)
+    if will_show_3d:
+        return None, blocks
+    if blocks is not None:
+        return None, blocks
+    return getattr(doc, "_voxels", None), None
+
+
+def xml_reload_required(loaded_path, path) -> bool:
+    """True when the XML tab must re-read disk (path changed or cache cleared)."""
+    return loaded_path != path
+
+
+def pending_catalog_for(catalog, meshes=None):
+    """None catalog clears a queued catalog so File→Clear cannot resurrect it."""
+    if catalog is None:
+        return None
+    return (catalog, meshes)
 
 
 class PreviewPanel(ctk.CTkFrame):
@@ -39,6 +106,12 @@ class PreviewPanel(ctk.CTkFrame):
         on_apply_fix=None,
         on_vanillafy=None,
         on_scale_grid=None,
+        on_locate_space_engineers=None,
+        on_need_subgrids=None,
+        on_need_tab_data=None,
+        on_validate_se2=None,
+        on_toast=None,
+        on_edit_limits=None,
         **kwargs,
     ):
         super().__init__(
@@ -53,17 +126,46 @@ class PreviewPanel(ctk.CTkFrame):
         self._on_export_csv = on_export_csv
         self._on_export_txt = on_export_txt
         self._on_apply_fix = on_apply_fix
+        self._on_edit_limits = on_edit_limits
         self._on_vanillafy = on_vanillafy
         self._on_scale_grid = on_scale_grid
+        self._on_locate_space_engineers = on_locate_space_engineers
+        self._on_need_subgrids = on_need_subgrids
+        self._on_need_tab_data = on_need_tab_data
+        self._on_toast = on_toast
+        self._on_validate_se2 = on_validate_se2
+        self._subgrids_built = False
+        self.ship_preview = None
+        self.hierarchy_view = None
+        self.ship_canvas = None
+        self._pending_se_state = None
+        self._pending_catalog = None
+        self._pending_source_path = None
         self._latest_health_issues: List[HealthIssue] = []
+        self._pending_scene = None
         self._xml_path = None
         self._xml_loaded_path = None
         self._xml_status_text = ""
         self._pending_structure = None
         self._pending_voxels: List[dict] = []
+        self._pending_map_blocks = None
+        self._pending_intel = None
+        self._applied_intel = None
         self._subgrids_rendered_for = None
+        self._subgrids_revision = 0
+        self._subgrids_generation = 0
+        self._subgrids_path = None
+        self._subgrids_ship_name = ""
+        self._catalog_in_flight = False
+        self._catalog_failed = False
+        self._install_cleared = False
+        self._render_job = None
         self._pending_analytics = None
         self._pending_se2 = None
+        self._pending_preview = None
+        self._applied_preview_key = None
+        self._applied_analytics = None
+        self._applied_se2 = None
         self._ui_queue: SimpleQueue = SimpleQueue()
 
         self.tabview = ctk.CTkTabview(
@@ -245,10 +347,14 @@ class PreviewPanel(ctk.CTkFrame):
         self.tab_subgrids = self.tabview.add("Subgrids")
         self.tab_subgrids.configure(fg_color=TacticalTheme.BG_DARK)
 
+    def _ensure_subgrids_widgets(self):
+        if self._subgrids_built:
+            return
+        self._subgrids_built = True
         container = ctk.CTkFrame(self.tab_subgrids, fg_color="transparent")
         container.pack(fill="both", expand=True, padx=8, pady=8)
-        container.columnconfigure(0, weight=2, minsize=260)
-        container.columnconfigure(1, weight=5, minsize=420)
+        container.columnconfigure(0, weight=1, minsize=180)
+        container.columnconfigure(1, weight=5, minsize=360)
         container.rowconfigure(0, weight=1)
 
         left_box = ctk.CTkFrame(
@@ -268,10 +374,10 @@ class PreviewPanel(ctk.CTkFrame):
         ).pack(anchor="w", padx=12, pady=(12, 2))
         ctk.CTkLabel(
             left_box,
-            text="Main hull first, then rotors, hinges, and pistons. Click a row to isolate it on the map.",
+            text="Main hull first, then rotors, hinges, and pistons. Click a row to isolate it in the preview.",
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_GRAY,
-            wraplength=240,
+            wraplength=175,
             justify="left",
         ).pack(anchor="w", padx=12, pady=(0, 8))
 
@@ -282,8 +388,37 @@ class PreviewPanel(ctk.CTkFrame):
         self.hierarchy_view.pack(fill="both", expand=True, padx=8, pady=(0, 10))
         self.hierarchy_view.render(None)
 
-        self.ship_canvas = ShipCanvas(container)
-        self.ship_canvas.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        self.ship_preview = ShipPreviewHost(
+            container,
+            on_locate=self._on_locate_space_engineers,
+            on_toast=self._on_toast,
+        )
+        self.ship_preview.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        self.ship_canvas = self.ship_preview.ship_canvas
+        if self._pending_se_state is not None:
+            valid, path_text, message = self._pending_se_state[:3]
+            cleared = self._pending_se_state[3] if len(self._pending_se_state) > 3 else self._install_cleared
+            self.ship_preview.set_install_state(valid, path_text, message, cleared=cleared)
+            if valid and not cleared:
+                self.ship_preview.prewarm_gl()
+        if self._catalog_in_flight:
+            self.ship_preview.set_catalog_in_flight(True)
+        if self._pending_catalog is not None:
+            catalog, meshes = self._pending_catalog
+            self.ship_preview.set_catalog(catalog, meshes)
+        if self._pending_source_path is not None:
+            self.ship_preview.set_blueprint_source(self._pending_source_path)
+
+    def prewarm_subgrids(self) -> None:
+        """Build Subgrids chrome after the list first paints so first tab open skips Tk construct."""
+        self._ensure_subgrids_widgets()
+        self.prewarm_gl()
+
+    def prewarm_gl(self) -> None:
+        """Retry try_init once install is valid. No-ops after File→Clear."""
+        if self._install_cleared or self.ship_preview is None:
+            return
+        self.ship_preview.prewarm_gl()
 
     def current_tab(self) -> str:
         try:
@@ -294,75 +429,207 @@ class PreviewPanel(ctk.CTkFrame):
     def _on_tab_changed(self):
         name = self.current_tab()
         if name == "Subgrids":
-            self._render_subgrids()
-            self.after(40, self.ship_canvas.refresh)
-            self.after(180, self.ship_canvas.refresh)
-        elif name == "XML":
-            self._ensure_xml_loaded()
-        elif name == "Analytics":
-            self._apply_pending_analytics()
-        elif name == "SE2":
-            self._apply_pending_se2()
+            self._ensure_subgrids_widgets()
+            if self._on_need_subgrids:
+                self._on_need_subgrids()
+            if self._subgrids_rendered_for != self._subgrids_revision:
+                self._render_subgrids()
+            elif self.ship_preview is not None and getattr(self.ship_preview, "_mode", "") == "3d":
+                self.ship_preview.refresh()
+        else:
+            if name != "XML" and self._on_need_tab_data:
+                self._on_need_tab_data()
+            if name == "XML":
+                self._ensure_xml_loaded()
+            elif name == "Analytics":
+                self._apply_pending_analytics()
+            elif name == "SE2":
+                self._apply_pending_se2()
+            elif name == "Preview":
+                self._apply_pending_preview()
+            elif name == "Overview":
+                self._apply_pending_intel()
 
-    def _on_hierarchy_select(self, grid_name: Optional[str]):
-        self.ship_canvas.filter_by_grid(grid_name)
+    def _on_hierarchy_select(self, grid_name: Optional[str], entity_id: Optional[str] = None):
+        if self.ship_preview is not None:
+            self.ship_preview.filter_by_grid(grid_name, entity_id)
 
-    def update_subgrids(self, structure: MultiGridStructure, matrix_summaries=None, voxels: Optional[List[dict]] = None):
+    def set_se_preview_state(
+        self,
+        valid: bool,
+        path_text: str = "",
+        message: str = "",
+        *,
+        cleared: bool = False,
+    ) -> None:
+        self._install_cleared = bool(cleared)
+        self._pending_se_state = (valid, path_text, message, self._install_cleared)
+        if self.ship_preview is not None:
+            self.ship_preview.set_install_state(valid, path_text, message, cleared=cleared)
+            if valid and not cleared:
+                self.ship_preview.prewarm_gl()
+
+    def set_catalog_in_flight(self, pending: bool, *, failed: bool = False) -> None:
+        self._catalog_in_flight = bool(pending)
+        if pending:
+            self._catalog_failed = False
+        elif failed:
+            self._catalog_failed = True
+        if self.ship_preview is not None:
+            self.ship_preview.set_catalog_in_flight(pending, failed=failed)
+
+    def set_se_catalog(self, catalog: Optional[CubeBlockCatalog], meshes: Optional[MeshLibrary] = None) -> None:
+        if catalog is not None:
+            self._catalog_in_flight = False
+            self._catalog_failed = False
+        self._pending_catalog = pending_catalog_for(catalog, meshes)
+        if self.ship_preview is not None:
+            if catalog is None:
+                self.ship_preview.set_catalog_in_flight(self._catalog_in_flight, failed=self._catalog_failed)
+            self.ship_preview.set_catalog(catalog, meshes)
+
+    def begin_blueprint_switch(self, path, ship_name: str = "") -> int:
+        """Cancel in-flight Subgrids/3D work for A→B. Keep last shell on screen."""
+        if subgrids_already_showing(
+            path=path,
+            current_path=self._subgrids_path,
+            preview=self.ship_preview,
+        ):
+            return self._subgrids_generation
+        self._subgrids_generation += 1
+        self._subgrids_path = path
+        self._subgrids_ship_name = ship_name or ""
+        if self._render_job is not None:
+            try:
+                self.after_cancel(self._render_job)
+            except Exception:
+                pass
+            self._render_job = None
+        if self.ship_preview is not None:
+            self.ship_preview.begin_switch(ship_name)
+        return self._subgrids_generation
+
+    @property
+    def subgrids_generation(self) -> int:
+        return self._subgrids_generation
+
+    def update_subgrids(
+        self,
+        structure: MultiGridStructure,
+        voxels: Optional[List[dict]] = None,
+        scene: Optional[PreviewScene] = None,
+        path=None,
+        generation: Optional[int] = None,
+        ship_name: str = "",
+        defer: bool = True,
+        blocks=None,
+    ):
+        if generation is not None and not subgrids_ui_applies(
+            self._subgrids_generation,
+            generation,
+            self._subgrids_path,
+            path,
+        ):
+            return
+        if path is not None and self._subgrids_path is not None:
+            if str(self._subgrids_path) != str(path):
+                return
+        if subgrids_same_ship_is_noop(
+            path=path,
+            current_path=self._subgrids_path,
+            scene=scene,
+            pending_scene=self._pending_scene,
+            structure=structure,
+            pending_structure=self._pending_structure,
+            rendered_for=self._subgrids_rendered_for,
+            revision=self._subgrids_revision,
+        ):
+            return
+        if (
+            self.ship_preview is not None
+            and self.ship_preview.will_show_3d()
+            and scene is not None
+        ):
+            voxels = None
         self._pending_structure = structure
-        self._pending_voxels = list(voxels or [])
+        self._pending_voxels = voxels or []
+        self._pending_map_blocks = blocks
+        self._pending_scene = scene
+        if ship_name:
+            self._subgrids_ship_name = ship_name
+        self._subgrids_revision += 1
         self._subgrids_rendered_for = None
-        if self.current_tab() == "Subgrids":
-            self._render_subgrids()
+        revision = self._subgrids_revision
+        if self.ship_preview is not None:
+            self.ship_preview.set_declared_total(getattr(structure, "total_blocks", 0) or 0)
+            if self._subgrids_ship_name:
+                self.ship_preview._ship_name = self._subgrids_ship_name
+        if self.current_tab() != "Subgrids":
+            return
+        if defer:
+            if self._render_job is not None:
+                try:
+                    self.after_cancel(self._render_job)
+                except Exception:
+                    pass
+            self._render_job = self.after(1, lambda r=revision: self._render_subgrids_if(r))
+            return
+        self._render_subgrids()
+
+    def _render_subgrids_if(self, revision: int) -> None:
+        self._render_job = None
+        if revision != self._subgrids_revision:
+            return
+        self._render_subgrids()
 
     def _subgrids_render_key(self):
-        structure = self._pending_structure
-        voxels = self._pending_voxels
-        return (
-            id(structure),
-            len(voxels),
-            tuple(sorted({v.get("grid_name", "") for v in voxels})),
-        )
+        return self._subgrids_revision
 
     def _render_subgrids(self):
+        self._ensure_subgrids_widgets()
         structure = self._pending_structure
         voxels = self._pending_voxels
+        scene = self._pending_scene
         render_key = self._subgrids_render_key()
         if self._subgrids_rendered_for == render_key:
-            # Same ship, tab just reselected — keep the map, refresh after remap.
-            self.after_idle(self.ship_canvas.refresh)
+            if self.ship_preview is not None and self.ship_preview._mode == "3d":
+                self.ship_preview.refresh()
             return
         self.hierarchy_view.render(structure if structure and getattr(structure, "total_grids", 0) else None)
-        if not voxels:
-            self.ship_canvas.clear()
+        map_blocks = self._pending_map_blocks
+        if scene is None and not voxels and map_blocks is None:
+            if self.ship_preview is not None and not self.ship_preview._switching:
+                self.ship_preview.clear()
             self._subgrids_rendered_for = render_key
             return
-        self.ship_canvas.load_structure_data(
-            [
-                VoxelBlock(
-                    x=int(v["x"]),
-                    y=int(v["y"]),
-                    z=int(v["z"]),
-                    subtype=v["subtype"],
-                    grid_name=v["grid_name"],
-                    grid_size=v.get("grid_size", "Large"),
-                    is_subgrid=bool(v.get("is_subgrid", False)),
-                )
-                for v in voxels
-            ]
-        )
+        want_3d = self.ship_preview.will_show_3d() and scene is not None
+        if want_3d:
+            self.ship_preview.load_scene(scene, voxels=None, blocks=map_blocks)
+        elif map_blocks is not None:
+            self.ship_preview.load_structure_data(map_blocks, scene=scene)
+        else:
+            self.ship_preview.load_scene(scene, voxels=voxels or None, blocks=None)
         self._subgrids_rendered_for = render_key
-        self.after_idle(self.ship_canvas.refresh)
 
     def clear_subgrids(self):
         self._pending_structure = None
         self._pending_voxels = []
+        self._pending_map_blocks = None
+        self._pending_scene = None
+        self._subgrids_revision += 1
         self._subgrids_rendered_for = None
-        self.hierarchy_view.render(None)
-        self.ship_canvas.clear()
+        if self.hierarchy_view is not None:
+            self.hierarchy_view.render(None)
+        if self.ship_preview is not None:
+            self.ship_preview.clear()
 
     def _build_analytics_tab(self):
         self.tab_analytics = self.tabview.add("Analytics")
         self.tab_analytics.configure(fg_color=TacticalTheme.BG_DARK)
+
+        self.coverage_label = ctk.CTkLabel(self.tab_analytics, text="", wraplength=680,
+                                        justify="left", text_color=TacticalTheme.ORANGE_PRIMARY)
+        self.coverage_label.pack(fill="x", padx=12, pady=(6, 0))
 
         header = ctk.CTkFrame(self.tab_analytics, fg_color="transparent")
         header.pack(fill="x", padx=8, pady=(6, 4))
@@ -400,6 +667,19 @@ class PreviewPanel(ctk.CTkFrame):
             text_color=TacticalTheme.GREEN_PRIMARY,
             hover_color=TacticalTheme.BG_MEDIUM,
             command=self._export_txt,
+        ).pack(side="left", padx=3)
+        ctk.CTkButton(
+            button_row,
+            text="Server limits…",
+            width=110,
+            height=28,
+            font=TacticalTheme.FONT_SMALL,
+            fg_color="transparent",
+            border_width=1,
+            border_color=TacticalTheme.ORANGE_PRIMARY,
+            text_color=TacticalTheme.ORANGE_PRIMARY,
+            hover_color=TacticalTheme.BG_MEDIUM,
+            command=lambda: self._on_edit_limits() if self._on_edit_limits else None,
         ).pack(side="left", padx=3)
 
         metrics = ctk.CTkFrame(
@@ -505,6 +785,18 @@ class PreviewPanel(ctk.CTkFrame):
             self._on_export_txt()
 
     def update_intel(self, bp_info, conversion_mode: str):
+        self._pending_intel = (bp_info, conversion_mode)
+        if self.current_tab() == "Overview":
+            self._apply_pending_intel()
+
+    def _apply_pending_intel(self):
+        pending = self._pending_intel
+        if not pending:
+            return
+        if pending is self._applied_intel:
+            return
+        self._applied_intel = pending
+        bp_info, conversion_mode = pending
         convertible = (
             bp_info.light_armor_count
             if conversion_mode == "light_to_heavy"
@@ -537,6 +829,9 @@ class PreviewPanel(ctk.CTkFrame):
         )
         self.clear_analytics()
         self.clear_subgrids()
+        self._applied_preview_key = None
+        self._applied_intel = None
+        self._pending_intel = None
         self.show_preview_diff(
             {},
             {},
@@ -544,9 +839,18 @@ class PreviewPanel(ctk.CTkFrame):
             switch_tab=False,
         )
 
+    def invalidate_xml(self, file_path=None) -> None:
+        """Force the XML tab to re-read disk even when the path is unchanged."""
+        path = str(file_path) if file_path is not None else None
+        if path is None or self._xml_loaded_path == path:
+            self._xml_loaded_path = None
+
     def load_xml(self, file_path, status_text: str):
         self._xml_path = str(file_path)
         self._xml_status_text = status_text
+        self._pending_source_path = file_path
+        if self.ship_preview is not None:
+            self.ship_preview.set_blueprint_source(file_path)
         if self._xml_loaded_path != self._xml_path:
             self.xml_status.configure(text="Ready — open the XML tab to view it")
         if self.current_tab() == "XML":
@@ -556,7 +860,7 @@ class PreviewPanel(ctk.CTkFrame):
         path = self._xml_path
         if not path:
             return
-        if self._xml_loaded_path == path:
+        if not xml_reload_required(self._xml_loaded_path, path):
             return
         self.xml_status.configure(text="Opening…")
         XML_PREVIEW_LIMIT = 120000
@@ -598,6 +902,28 @@ class PreviewPanel(ctk.CTkFrame):
         summary_text: str,
         switch_tab: bool = False,
     ):
+        self._pending_preview = (before_counts, after_counts, summary_text or "")
+        if switch_tab:
+            self.tabview.set("Preview")
+        if self.current_tab() == "Preview" or switch_tab:
+            self._apply_pending_preview()
+
+    def _preview_key(self, pending) -> tuple:
+        before_counts, after_counts, summary_text = pending
+        return (
+            tuple(sorted((before_counts or {}).items())),
+            tuple(sorted((after_counts or {}).items())),
+            summary_text or "",
+        )
+
+    def _apply_pending_preview(self):
+        pending = self._pending_preview
+        if pending is None:
+            return
+        key = self._preview_key(pending)
+        if key == self._applied_preview_key:
+            return
+        before_counts, after_counts, summary_text = pending
         self._set_textbox_content(
             self.preview_before_text,
             self._format_counts(before_counts, "No matching blocks in this ship."),
@@ -607,8 +933,7 @@ class PreviewPanel(ctk.CTkFrame):
             self._format_counts(after_counts, "Nothing would change."),
         )
         self._set_textbox_content(self.preview_summary_text, summary_text or "No changes with the current settings.")
-        if switch_tab:
-            self.tabview.set("Preview")
+        self._applied_preview_key = key
 
     def update_analytics(self, analytics_result, comparison: Optional[ConversionComparison] = None):
         self._pending_analytics = (analytics_result, comparison)
@@ -619,10 +944,15 @@ class PreviewPanel(ctk.CTkFrame):
         pending = self._pending_analytics
         if not pending:
             return
+        if pending is self._applied_analytics:
+            return
+        self._applied_analytics = pending
         analytics_result, comparison = pending
+        self.coverage_label.configure(text=analytics_result.coverage_text)
         self.metric_labels["Blocks"].configure(text=f"{analytics_result.block_count:,}")
-        self.metric_labels["PCU"].configure(text=f"{analytics_result.pcu_total:,}")
-        self.metric_labels["Mass"].configure(text=f"{analytics_result.mass_total:,.2f}")
+        qualifier = "" if analytics_result.is_complete else "~"
+        self.metric_labels["PCU"].configure(text=f"{qualifier}{analytics_result.pcu_total:,}")
+        self.metric_labels["Mass"].configure(text=f"{qualifier}{analytics_result.mass_total:,.2f}")
 
         convertible = 0
         if comparison:
@@ -637,11 +967,13 @@ class PreviewPanel(ctk.CTkFrame):
         self._populate_health_issues(analytics_result.health_issues)
 
     def clear_analytics(self):
+        self.coverage_label.configure(text="")
         for label in self.metric_labels.values():
             label.configure(text="0")
         self.chart_canvas.delete("all")
         self._set_textbox_content(self.resource_tree, "Select a blueprint to see ore, ingot, and component totals.")
         self._populate_health_issues([])
+        self._applied_analytics = None
         self.clear_se2_transition()
 
     def _populate_health_issues(self, issues: Iterable[HealthIssue]):
@@ -756,12 +1088,12 @@ class PreviewPanel(ctk.CTkFrame):
 
     @staticmethod
     def _build_resource_tree_text(analytics_result, comparison: Optional[ConversionComparison]) -> str:
-        lines: List[str] = []
-        lines.append("ORES")
+        lines: List[str] = [analytics_result.coverage_text, ""]
+        lines.append("ORES (ESTIMATED)")
         for ore, qty in analytics_result.ore_totals.items():
             lines.append(f"  - {ore}: {qty:,.2f}")
         lines.append("")
-        lines.append("INGOTS")
+        lines.append("INGOTS (ESTIMATED)")
         for ingot, qty in analytics_result.ingot_totals.items():
             lines.append(f"  - {ingot}: {qty:,.2f}")
         lines.append("")
@@ -776,6 +1108,7 @@ class PreviewPanel(ctk.CTkFrame):
         if comparison:
             lines.append("")
             lines.append("CONVERSION DELTAS")
+            lines.append(comparison.coverage_notes)
             lines.append(f"  - PCU: {comparison.pcu_delta:+d}")
             lines.append(f"  - Mass: {comparison.mass_delta:+.2f}")
             for component, delta in sorted(comparison.component_delta.items()):
@@ -798,7 +1131,7 @@ class PreviewPanel(ctk.CTkFrame):
         
         ctk.CTkLabel(
             header_frame,
-            text="Space Engineers 2 readiness",
+            text="Space Engineers 2 native compatibility",
             font=TacticalTheme.FONT_LARGE,
             text_color=TacticalTheme.TEXT_WHITE,
         ).pack(side="left")
@@ -828,7 +1161,7 @@ class PreviewPanel(ctk.CTkFrame):
         
         self.se2_status_title = ctk.CTkLabel(
             score_details,
-            text="Select a blueprint to score it",
+            text="Native validation required",
             font=TacticalTheme.FONT_LARGE,
             text_color=TacticalTheme.CYAN_PRIMARY,
             anchor="w",
@@ -837,7 +1170,9 @@ class PreviewPanel(ctk.CTkFrame):
         
         self.se2_status_desc = ctk.CTkLabel(
             score_details,
-            text="We'll check DLC usage, scripts, and subgrids so you know how shareable this ship is for Space Engineers 2.",
+            text=("Experimental: MBX's own SE2 export covers armor on one grid and has not passed an in-game test. "
+                  "To move a whole ship, use Keen's Grid Exporter mod in SE1 (Help → Move a whole ship to SE2). "
+                  "MBX can prepare the ship first: make it DLC-free, swap armor, check limits."),
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_CYAN,
             wraplength=520,
@@ -857,7 +1192,7 @@ class PreviewPanel(ctk.CTkFrame):
         
         ctk.CTkLabel(
             actions_frame,
-            text="Cleanup tools",
+            text="SE1 preparation tools",
             font=TacticalTheme.FONT_NORMAL,
             text_color=TacticalTheme.ORANGE_PRIMARY,
         ).pack(anchor="w", padx=12, pady=(8, 4))
@@ -907,7 +1242,7 @@ class PreviewPanel(ctk.CTkFrame):
         
         ctk.CTkLabel(
             self.se2_audit_frame,
-            text="Readiness notes",
+            text="Native format and definition checks",
             font=TacticalTheme.FONT_NORMAL,
             text_color=TacticalTheme.ORANGE_PRIMARY,
         ).pack(anchor="w", padx=12, pady=(8, 4))
@@ -923,8 +1258,10 @@ class PreviewPanel(ctk.CTkFrame):
         self.se2_audit_textbox.pack(fill="both", expand=True, padx=12, pady=(4, 12))
         self._set_textbox_content(
             self.se2_audit_textbox,
-            "Select a blueprint to see Space Engineers 2 readiness.\n"
+            "Select a blueprint and run native validation.\n"
         )
+        ctk.CTkButton(scroll_frame, text="Validate against installed SE2",
+                      command=lambda: self._on_validate_se2() if self._on_validate_se2 else None).pack(fill="x", pady=8)
 
     def _vanillafy_clicked(self):
         if self._on_vanillafy:
@@ -943,77 +1280,58 @@ class PreviewPanel(ctk.CTkFrame):
         pending = self._pending_se2
         if not pending:
             return
+        if pending is self._applied_se2:
+            return
+        self._applied_se2 = pending
         info, readiness = pending
         self.btn_vanillafy.configure(state="normal")
         self.btn_gridsizer.configure(state="normal")
 
-        score = readiness.score
-        status = readiness.status
-        dlc_count = readiness.dlc_count
-        script_count = readiness.script_count
-        subgrid_count = readiness.subgrid_count
+        self.se2_score_label.configure(text="—", text_color=TacticalTheme.ORANGE_PRIMARY)
+        self.se2_status_title.configure(text="Native validation required", text_color=TacticalTheme.ORANGE_PRIMARY)
+        self.se2_status_desc.configure(text="Run validation against the installed SE2 catalog. DLC counts and scripts do not establish engine compatibility.")
+        self._set_textbox_content(self.se2_audit_textbox,
+            f"{info.display_name}\n{info.grid_size} grid · {info.block_count:,} blocks\n\n"
+            "Native grid.json export supports standard armor cubes, slopes, corners and inverted corners.\n"
+            "Other blocks, skins and mechanical subgrids stop conversion with explicit diagnostics.\n"
+            "Validation has not run for this blueprint.")
 
-        self.se2_score_label.configure(text=f"{score}%")
+    def show_native_se2_report(self, report):
+        color = TacticalTheme.GREEN_PRIMARY if report.se2_migratable else TacticalTheme.ORANGE_PRIMARY
+        self.se2_score_label.configure(text=f"{report.supported_blocks}/{report.total_blocks}", text_color=color)
+        status = "Catalog checks passed" if report.se2_migratable else "Conversion blocked"
+        if not report.catalog_validated:
+            status = "Catalog validation unavailable"
+        self.se2_status_title.configure(text=status, text_color=color)
+        self.se2_status_desc.configure(text="Supported blocks / total blocks. A catalog check is separate from opening and testing the result in SE2.")
+        lines = list(report.unsupported_blocks) + list(report.notes)
+        self._set_textbox_content(self.se2_audit_textbox, "\n".join(lines))
 
-        if status == "OPTIMAL":
-            color = TacticalTheme.GREEN_PRIMARY
-        elif status == "STABLE":
-            color = TacticalTheme.CYAN_PRIMARY
-        elif status == "COMPLEX":
-            color = TacticalTheme.ORANGE_PRIMARY
-        else:
-            color = TacticalTheme.RED_PRIMARY
-            
-        status_title = {
-            "OPTIMAL": "Ready to share",
-            "STABLE": "Mostly ready",
-            "COMPLEX": "Needs cleanup",
-        }.get(status, "High complexity")
-        self.se2_status_title.configure(text=status_title, text_color=color)
-        self.se2_score_label.configure(text_color=color)
-        
-        desc = (
-            f"Scored {status.lower()} from DLC usage, scripts, and subgrids. "
-            "Use the tools below to make a vanilla copy or switch grid size — originals stay untouched."
+    def show_native_export(self, output_path, scanned: int, converted: int) -> None:
+        """Show a native SE2 export without routing JSON through the XML viewer."""
+        self.tabview.set("SE2")
+        self.se2_score_label.configure(text="READY", text_color=TacticalTheme.CYAN_PRIMARY)
+        self.se2_status_title.configure(text="Native SE2 files created", text_color=TacticalTheme.CYAN_PRIMARY)
+        self.se2_status_desc.configure(
+            text="Catalog conversion completed. Opening, saving, and reopening this folder in the installed SE2 build is still required for release acceptance."
         )
-        self.se2_status_desc.configure(text=desc)
-        
-        log_text = []
-        log_text.append(f"SE2 readiness — {info.display_name}")
-        log_text.append(f"{info.grid_size} grid  ·  {info.block_count} blocks")
-        log_text.append("")
-        
-        if dlc_count > 0:
-            log_text.append(f"DLC: {dlc_count} block(s) need expansion packs.")
-            log_text.append("    Tip: Replace DLC with vanilla to make this freely shareable.")
-        else:
-            log_text.append("DLC: none — this is a vanilla build.")
-            
-        if script_count > 0:
-            log_text.append(f"Scripts: {script_count} programmable block(s). Some C# may need updates in SE2.")
-        else:
-            log_text.append("Scripts: none.")
-            
-        if subgrid_count > 0:
-            log_text.append(f"Subgrids: {subgrid_count} rotor/hinge/piston chain(s). Test physics after spawning in SE2.")
-        else:
-            log_text.append("Subgrids: none — single grid.")
-            
-        log_text.append("")
-        if score >= 90:
-            log_text.append("Recommendation: ready to share on vanilla servers.")
-        elif score >= 60:
-            log_text.append("Recommendation: replace DLC or confirm expansion packs before sharing.")
-        else:
-            log_text.append("Recommendation: simplify scripts and standardise blocks before transitioning.")
-            
-        self._set_textbox_content(self.se2_audit_textbox, "\n".join(log_text))
+        self._set_textbox_content(
+            self.se2_audit_textbox,
+            f"Output: {output_path}\n"
+            f"Blocks scanned: {scanned:,}\n"
+            f"Blocks converted: {converted:,}\n\n"
+            "Files: grid.json, .container-info, snapshot, sebx-migration.json\n"
+            "The original SE1 blueprint was not modified.\n"
+            "Native SE2 open/save/reopen acceptance is not implied by this export.",
+        )
 
     def clear_se2_transition(self):
         self.se2_score_label.configure(text="--", text_color=TacticalTheme.GREEN_PRIMARY)
-        self.se2_status_title.configure(text="Select a blueprint to score it", text_color=TacticalTheme.CYAN_PRIMARY)
-        self.se2_status_desc.configure(text="We'll check DLC usage, scripts, and subgrids so you know how shareable this ship is for Space Engineers 2.")
-        self._set_textbox_content(self.se2_audit_textbox, "Select a blueprint to see Space Engineers 2 readiness.\n")
+        self.se2_status_title.configure(text="Native validation required", text_color=TacticalTheme.CYAN_PRIMARY)
+        self.se2_status_desc.configure(text="Select a blueprint, then validate against installed SE2 definitions.")
+        self._set_textbox_content(self.se2_audit_textbox, "Select a blueprint and run native validation.\n")
         self.btn_vanillafy.configure(state="disabled")
         self.btn_gridsizer.configure(state="disabled")
+        self._applied_se2 = None
+        self._pending_se2 = None
 

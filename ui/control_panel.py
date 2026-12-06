@@ -213,6 +213,9 @@ class ControlPanel(ctk.CTkFrame):
 
         self.category_checks_frame = ctk.CTkFrame(category_frame, fg_color="transparent")
         self.category_checks_frame.pack(fill="x", padx=10, pady=(0, 12))
+        ctk.CTkLabel(category_frame, text="Only catalog-valid, same-type and same-footprint swaps are enabled. Unsupported pairs are omitted.",
+                     font=TacticalTheme.FONT_SMALL, text_color=TacticalTheme.TEXT_GRAY,
+                     wraplength=250, justify="left").pack(fill="x", padx=14, pady=(0, 10))
 
         self.progress = ProgressRing(container)
         self.progress.pack(fill="x", padx=10)
@@ -516,12 +519,13 @@ class ControlPanel(ctk.CTkFrame):
             col = 0
             for category_id in ids:
                 category = by_name[category_id]
-                var = ctk.BooleanVar(value=category.name.lower() in enabled_lookup)
+                var = ctk.BooleanVar(value=bool(category.pairs) and category.name.lower() in enabled_lookup)
                 self._category_vars[category.name] = var
                 pair_count = len(category.pairs)
                 checkbox = ctk.CTkCheckBox(
                     self.category_checks_frame,
-                    text=f"{category_label(category.name)}  ·  {pair_count}",
+                    text=f"{category_label(category.name)}  ·  {pair_count}" if pair_count else f"{category_label(category.name)} · unsupported",
+                    state="normal" if pair_count else "disabled",
                     variable=var,
                     font=TacticalTheme.FONT_SMALL,
                     text_color=TacticalTheme.TEXT_WHITE,
@@ -531,10 +535,7 @@ class ControlPanel(ctk.CTkFrame):
                     command=self._emit_category_change,
                 )
                 checkbox.grid(row=row, column=col, sticky="w", padx=4, pady=2)
-                col += 1
-                if col > 1:
-                    col = 0
-                    row += 1
+                row += 1
             if col != 0:
                 row += 1
 

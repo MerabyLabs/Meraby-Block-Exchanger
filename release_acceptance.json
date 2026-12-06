@@ -1,0 +1,50 @@
+{
+  "version": "4.0.0",
+  "status": "HOLD",
+  "se1_baseline": "1.211 Warfare 3, exported 2026-12-06 (Steam build id not recorded)",
+  "se2_baseline": "2.4.0.95 / Steam 24993846 (native export not re-verified on current SE2)",
+  "checks": {
+    "unified_python311": {
+      "status": "PENDING",
+      "evidence": []
+    },
+    "unified_python312": {
+      "status": "PENDING",
+      "evidence": [
+        "Local run 2026-12-06 on the merged MBX tree: 408 passed under xvfb; CI run pending"
+      ]
+    },
+    "catalog_validation": {
+      "status": "PASS",
+      "evidence": [
+        "tools/check_runtime.py on the MBX tree with the 1.211 catalog: 1,576 SE1 definitions; registered mappings validated"
+      ]
+    },
+    "live_app_and_3d": {
+      "status": "PENDING",
+      "evidence": []
+    },
+    "source_blueprint_hashes": {
+      "status": "PENDING",
+      "evidence": []
+    },
+    "clean_windows_package": {
+      "status": "PENDING",
+      "evidence": [
+        "tools/check_package.py clean-import check passed on Linux; Windows frozen build pending"
+      ]
+    },
+    "se2_single_grid_open_save_reopen": {
+      "status": "PENDING",
+      "evidence": []
+    },
+    "se2_subgrid_diagnostics": {
+      "status": "PENDING",
+      "evidence": []
+    }
+  },
+  "blockers": [
+    "Windows live sweep of the merged MBX build: conversion, undo, analytics repair copy, PB Doctor, selective exchange, 3D view.",
+    "Native SE2 export: open, place, save and reopen on the current SE2 build, or ship it marked experimental."
+  ]
+}

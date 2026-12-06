@@ -1,6 +1,7 @@
 param(
     [string]$TargetFolder = $PSScriptRoot,
-    [string]$TargetPath = ""
+    [string]$TargetPath = "",
+    [string]$ShortcutPath = ""
 )
 
 if (-not $TargetFolder) {
@@ -24,8 +25,15 @@ if (-not $TargetPath) {
 }
 
 $WshShell = New-Object -ComObject WScript.Shell
-$DesktopPath = [System.Environment]::GetFolderPath('Desktop')
-$ShortcutPath = Join-Path $DesktopPath "Meraby Block Exchanger.lnk"
+if (-not (Test-Path -LiteralPath $TargetPath -PathType Leaf)) {
+    throw "Shortcut target does not exist: $TargetPath"
+}
+$TargetPath = (Resolve-Path -LiteralPath $TargetPath).Path
+$TargetFolder = (Resolve-Path -LiteralPath $TargetFolder).Path
+if (-not $ShortcutPath) {
+    $DesktopPath = [System.Environment]::GetFolderPath('Desktop')
+    $ShortcutPath = Join-Path $DesktopPath "Meraby Block Exchanger.lnk"
+}
 
 $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
 $Shortcut.TargetPath = $TargetPath
@@ -39,11 +47,11 @@ else {
         $Shortcut.IconLocation = "$iconFile,0"
     }
 }
-$Shortcut.Description = "Meraby Block Exchanger - Offline blueprint toolkit"
+$Shortcut.Description = "Meraby Block Exchanger - offline Space Engineers blueprint toolkit"
 $Shortcut.Save()
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "   Meraby Block Exchanger Desktop Shortcut Created!" -ForegroundColor Green
+Write-Host "   Meraby Block Exchanger desktop shortcut created!" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Shortcut location: $ShortcutPath"
 Write-Host "Target: $TargetPath"

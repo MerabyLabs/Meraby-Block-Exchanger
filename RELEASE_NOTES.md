@@ -10,6 +10,38 @@ Portable build: `Meraby_Block_Exchanger_v{semver}.exe`, with `Meraby_Block_Excha
 
 Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block_exchanger` when AppData is not set). The `.sebx-profile` extension is also unchanged. Existing installs keep their settings and profiles.
 
+## v4.0.0 (unreleased candidate)
+
+v4 replaces the v3 conversion engine. Every swap is now checked against the Space Engineers 1 block catalog before it is written, so a conversion can no longer write a block the game drops or one that overlaps its neighbours. It keeps all of 3.2.2 and 3.2.3 (Meraby branding, block identity, locked `bp.sbcB5` failing closed, honest SE2 export labels) and the 3.2.x GUI fixes. Not released: see `release_acceptance.json` for the open gates.
+
+### Conversions
+
+- Each pair is checked by object-builder type plus subtype against the SE1 catalog (1,576 definitions from 1.211 Warfare 3, shipped as derived identifiers only). A pair whose target is missing, or whose footprint differs, is left out and reported. The built-in categories after that check: armor 116 light ↔ heavy pairs, DLC → vanilla 31, weapons 1, opt-in Prototech 1.
+- The v3 tables wrote 46 pairs that SE1 does not define, which deleted those blocks from converted ships. They are fixed or removed: the heavy versions of 22 extended armor shapes now use the real `LargeBlockHeavyArmor…` / `SmallBlockHeavyArmor…` IDs, Interior Turret → Large Calibre Turret and Large Refinery → `BasicRefinery` are gone, the Buggy Cockpit becomes the Rover Cockpit, and Prototech pairs to blocks the game lacks are removed. Open Cockpit and Rover Cockpit are base-game blocks and are no longer rewritten.
+- **Make DLC-free copy** (Tools menu, the Analytics fix button, or `--dlc-free`): DLC → vanilla now covers 178 blocks, up from 21. Pairs come from the game's own block variant groups wherever a group holds exactly one base-game block of the same type, size, footprint and topology; the hand-written table still wins where both exist. Blocks without a twin stay and are listed. A test checks that every DLC pair turns a DLC block into a base-game one.
+- A swap that changes a block's type now rewrites its `xsi:type` too.
+- Survival Sanity and Upgrade to Prototech apply the safe pairs and list the skipped ones instead of failing the whole ship.
+- Converted copies are staged and then published, never overwrite an existing folder, and keep their own blueprint name. Undo will not delete a copy you edited after converting.
+- Grid-size scaling is limited to single armor grids and keeps cell coordinates.
+
+### Analysis and tools
+
+- Analytics show block coverage and partial totals instead of counting unknown blocks as zero.
+- Ingot totals use the game's own assembler recipes (a steel plate is 21 iron at 1x), divided by your world's assembler efficiency; ore uses the base refinery yields. The bill of materials now fills in the ingot column, which was always zero before.
+- **Server limits…** in Analytics (and `--report --pcu-limit/--block-limit`) flags a blueprint over your server's PCU or block limit and names the biggest PCU users.
+- **Refresh block data from game** re-reads block data from your install after a game update; MBX warns when your game has blocks its data does not list.
+- A 3D viewer renders the blueprint from the catalog's block sizes.
+- PB Doctor refuses `using` directives, which in-game scripts cannot compile.
+
+### Space Engineers 2 (experimental)
+
+- A native SE2 EntityBundle writer covers 16 armor variants on one grid. Anything else fails with a named reason. It has not passed an in-game open, place, save and reopen check, so treat it as experimental. The menu items say "experimental", and Help → Move a whole ship to SE2 explains Keen's route. For whole ships, Keen's own Grid Exporter mod is the supported path (`GridExport.txt` into `%APPDATA%\SpaceEngineers2\SE1GridsToImport`).
+
+### Build
+
+- CustomTkinter 6.x. NumPy, ModernGL, Pillow, shaders, catalogs and the renderer are packaged through one PyInstaller spec.
+- CI on Python 3.11 and 3.12 runs ruff, mypy, the catalog check, a clean package check and a frozen runtime probe.
+
 ## v3.2.3 (2026-09-29)
 
 Conversion copies keep Space Engineers block identity. Only the mapped subtype text changes. `scale_grid_size` swaps a leading Large/Small prefix and leaves Large or Small later in the name alone. A locked `bp.sbcB5` fails closed (`BinaryCacheError`; the CLI exits non-zero) so a stale binary cache is not reported as a successful write.

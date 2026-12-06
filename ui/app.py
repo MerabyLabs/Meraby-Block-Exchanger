@@ -16,23 +16,36 @@ import customtkinter as ctk
 from tkinter import filedialog, messagebox
 
 from app_settings import AppSettings, SettingsStore
+from se_assets.cube_catalog import CubeBlockCatalog
+from se_assets.install_locator import resolve_install, validate_install, normalize_install_root
+from se_assets.mesh_cache import MeshLibrary
 from blueprint_analytics import BlueprintAnalyticsEngine, compute_se2_readiness
 from blueprint_converter import BlueprintConverter
-from blueprint_mod_warning import warning_for_blueprint_file
+from blueprint_document import (
+    BlueprintDocument,
+    BlueprintDocumentCache,
+    CancelledError,
+    JobHub,
+    JobToken,
+    catalog_completion_allowed,
+    dry_run_from_counts,
+    inspect_result_applies,
+    install_detection_applies,
+    scan_callback_applies,
+)
 from blueprint_scanner import BlueprintInfo, BlueprintScanner
 from mapping_profiles import ProfileManager
 from mappings import build_registry
+from blueprint_mod_warning import warning_for_blueprint_file
 from mappings.registry import MappingValidationError, coerce_mergeable_categories
-import safe_xml
-from se_armor_replacer import ArmorBlockReplacer, BINARY_CACHE_PLAYER_NOTE
-from subgrid_engine import GridMatrixVisualizer, SubgridHierarchyParser
+from se_armor_replacer import BINARY_CACHE_PLAYER_NOTE
 from ui.blueprint_panel import BlueprintPanel
 from ui.control_panel import ControlPanel
 from ui.dragdrop_windows import WindowsFileDropTarget
 from ui.footer import Footer
 from ui.header import Header
 from ui.labels import category_label, conversion_target_phrase, convertible_total
-from ui.preview_panel import PreviewPanel
+from ui.preview_panel import PreviewPanel, subgrids_map_payload
 from ui.profile_editor import ProfileEditorDialog
 from ui.selective_exchange_panel import SelectiveExchangePanel
 from ui.theme import TacticalTheme
@@ -58,6 +71,7 @@ class TacticalCommandCenter(ctk.CTk):
     def __init__(self):
         self.settings_store = SettingsStore()
         self.settings: AppSettings = self.settings_store.load()
+        self._apply_subgrids_session_prefs()
         TacticalTheme.apply(self.settings.appearance_mode)
         super().__init__()
         TacticalTheme.resolve_fonts()
@@ -94,7 +108,11 @@ class TacticalCommandCenter(ctk.CTk):
             reverse=False,
         )
         self.converter = self._build_converter()
-        self.analytics_engine = BlueprintAnalyticsEngine()
+        self.analytics_engine = BlueprintAnalyticsEngine(
+            assembler_efficiency=self.settings.assembler_efficiency,
+            pcu_limit=self.settings.pcu_limit,
+            block_limit=self.settings.block_limit,
+        )
         self.update_checker = UpdateChecker(cache_hours=self.settings.cache_hours)
 
         self.selected_blueprint: Optional[BlueprintInfo] = None
@@ -103,16 +121,27 @@ class TacticalCommandCenter(ctk.CTk):
         self._converted_count = 0
         self._pending_select_name: Optional[str] = None
         self._undo_stack: List[Path] = []
+        self._undo_fingerprints: Dict[Path, str] = {}
         self._latest_analytics = None
         self._latest_comparison = None
         self._latest_update: Optional[UpdateInfo] = None
         self._profile_editor: Optional[ProfileEditorDialog] = None
         self._rescan_after_id = None
         self._preview_after_id = None
-        self._inspect_generation = 0
         self._preview_convert_count = None
+        self._instant_tabs_stale = False
         self._closing = False
         self._ui_queue: SimpleQueue = SimpleQueue()
+        self._documents = BlueprintDocumentCache()
+        self._jobs = JobHub()
+        self._inspect_token = self._jobs.inspect
+        self._scan_token = self._jobs.scan
+        self._catalog_token = self._jobs.catalog
+        self._install_token = JobToken()
+        self._document: Optional[BlueprintDocument] = None
+        self._se_catalog = CubeBlockCatalog()
+        self._se_meshes = MeshLibrary()
+        self._se_install_status = None
 
         self._build_ui()
         self.toasts = ToastManager(self)
@@ -131,6 +160,7 @@ class TacticalCommandCenter(ctk.CTk):
             self.enabled_categories,
         )
 
+        self.after(0, self._detect_install_after_paint)
         self.after(200, self.load_blueprints_async)
         if self.settings.auto_check_updates:
             self.after(900, self._check_updates_async)
@@ -185,18 +215,23 @@ class TacticalCommandCenter(ctk.CTk):
 
         content = ctk.CTkFrame(self, fg_color="transparent")
         content.pack(fill="both", expand=True, padx=10, pady=0)
-        content.columnconfigure(0, weight=0, minsize=340)
+        content.columnconfigure(0, weight=0, minsize=300)
         content.columnconfigure(1, weight=1, minsize=420)
-        content.columnconfigure(2, weight=0, minsize=360)
         content.rowconfigure(0, weight=1)
 
+        self.sidebar_tabs = ctk.CTkTabview(content, width=300)
+        self.sidebar_tabs.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
+        self.sidebar_tabs.grid_propagate(False)
+        library_tab = self.sidebar_tabs.add("Blueprints")
+        convert_tab = self.sidebar_tabs.add("Convert")
+
         self.blueprint_panel = BlueprintPanel(
-            content,
+            library_tab,
             on_select=self.on_blueprint_select,
             on_recent_select=self._on_recent_blueprint_pick,
             on_browse=self.browse_blueprint_dir,
         )
-        self.blueprint_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 3))
+        self.blueprint_panel.pack(fill="both", expand=True)
 
         self.preview_panel = PreviewPanel(
             content,
@@ -206,18 +241,24 @@ class TacticalCommandCenter(ctk.CTk):
             on_apply_fix=self.apply_health_fix,
             on_vanillafy=self.vanillafy_blueprint,
             on_scale_grid=self.scale_grid_choice,
+            on_locate_space_engineers=self.locate_space_engineers,
+            on_need_subgrids=self._ensure_subgrids_document,
+            on_need_tab_data=self._fill_hidden_preview_tabs,
+            on_validate_se2=self.validate_se2_blueprint,
+            on_toast=lambda msg, level="info": self.toasts.toast(msg, level=level),
+            on_edit_limits=self.edit_server_limits,
         )
         self.preview_panel.grid(row=0, column=1, sticky="nsew", padx=3)
 
         self.control_panel = ControlPanel(
-            content,
+            convert_tab,
             on_convert=self.convert_blueprint,
             on_batch_convert=self.batch_convert,
             on_mode_change=self.set_conversion_mode,
             on_categories_change=self.set_enabled_categories,
             on_undo=self.undo_last_conversion,
         )
-        self.control_panel.grid(row=0, column=2, sticky="nsew", padx=(3, 0))
+        self.control_panel.pack(fill="both", expand=True)
 
         self.footer = Footer(self, on_update_click=self.open_latest_release)
         self.footer.pack(fill="x", padx=10, pady=(6, 10))
@@ -236,6 +277,9 @@ class TacticalCommandCenter(ctk.CTk):
         file_menu.add_separator()
         file_menu.add_command(label="Create desktop shortcut", command=self.create_desktop_shortcut)
         file_menu.add_separator()
+        file_menu.add_command(label="Locate Space Engineers…", command=self.locate_space_engineers)
+        file_menu.add_command(label="Clear Space Engineers path", command=self.clear_space_engineers_path)
+        file_menu.add_separator()
         file_menu.add_command(label="Exit", command=self._on_close, accelerator="Alt+F4")
         menubar.add_cascade(label="File", menu=file_menu)
 
@@ -249,10 +293,13 @@ class TacticalCommandCenter(ctk.CTk):
             command=self.survival_sanity_blueprint,
         )
         tools_menu.add_command(label="Upgrade to Prototech", command=self.upgrade_prototech_blueprint)
+        tools_menu.add_command(label="Make DLC-free copy", command=self.make_dlc_free_blueprint)
+        tools_menu.add_command(label="Refresh block data from game", command=self.refresh_block_data)
         tools_menu.add_separator()
         tools_menu.add_command(label="Harden armor around cores…", command=self.harden_active_armor)
         tools_menu.add_command(label="Lightweight outer hull…", command=self.lightweight_active_armor)
-        tools_menu.add_command(label="Export Space Engineers 2 JSON", command=self.export_se2_blueprint)
+        tools_menu.add_command(label="Export SE2 armor blueprint (experimental)…", command=self.export_se2_blueprint)
+        tools_menu.add_command(label="Import SE2 armor blueprint (experimental)…", command=self.import_se2_blueprint)
         menubar.add_cascade(label="Tools", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -263,6 +310,7 @@ class TacticalCommandCenter(ctk.CTk):
             command=self._toggle_auto_update_checks,
         )
         help_menu.add_separator()
+        help_menu.add_command(label="Move a whole ship to SE2…", command=self.show_se2_transfer_help)
         help_menu.add_command(label="View Changelog", command=self.show_changelog_window)
         help_menu.add_command(label="Discord", command=lambda: webbrowser.open("https://discord.com/"))
         help_menu.add_command(
@@ -271,6 +319,28 @@ class TacticalCommandCenter(ctk.CTk):
         )
         menubar.add_cascade(label="Help", menu=help_menu)
         self.configure(menu=menubar)
+
+    def _apply_subgrids_session_prefs(self) -> None:
+        from se_render.dissection import DISSECT_MODES, DISSECT_PEEL
+        from ui.widgets.ship_canvas import ShipCanvas
+        from ui.widgets.ship_preview import ShipPreviewHost
+
+        projection = str(self.settings.subgrids_projection or "Top")
+        if projection in ShipCanvas.PROJECTIONS:
+            ShipCanvas._session_projection = projection
+        mode = str(self.settings.subgrids_dissect_mode or DISSECT_PEEL)
+        if mode in DISSECT_MODES:
+            ShipPreviewHost._session_dissect_mode = mode
+        ShipPreviewHost._on_session_prefs = self._persist_subgrids_session_prefs
+        ShipCanvas._on_session_prefs = self._persist_subgrids_session_prefs
+
+    def _persist_subgrids_session_prefs(self) -> None:
+        from ui.widgets.ship_canvas import ShipCanvas
+        from ui.widgets.ship_preview import ShipPreviewHost
+
+        self.settings.subgrids_projection = ShipCanvas._session_projection
+        self.settings.subgrids_dissect_mode = ShipPreviewHost._session_dissect_mode
+        self.settings_store.save(self.settings)
 
     def _toggle_auto_update_checks(self):
         self.settings.auto_check_updates = bool(self._auto_update_var.get())
@@ -298,6 +368,170 @@ class TacticalCommandCenter(ctk.CTk):
     # Settings and appearance
     # ------------------------------------------------------------------
 
+    def _detect_install_after_paint(self) -> None:
+        """First layout/paint happens before Steam-library install detection."""
+        if self._closing:
+            return
+        saved = self.settings.space_engineers_install
+        allow_detect = not self.settings.space_engineers_cleared
+        generation = self._install_token.begin()
+
+        def task() -> None:
+            status = resolve_install(saved, allow_detect=allow_detect)
+            self._ui(lambda: self._on_install_resolved(status, generation))
+
+        threading.Thread(target=task, daemon=True).start()
+
+    def _on_install_resolved(self, status, generation=None) -> None:
+        if self._closing:
+            return
+        incoming = str(status.path) if status is not None and status.path else ""
+        if generation is not None and not install_detection_applies(
+            self._install_token,
+            generation,
+            cleared=self.settings.space_engineers_cleared,
+            saved_install=self.settings.space_engineers_install or "",
+            incoming_path=incoming or None,
+        ):
+            return
+        if self.settings.space_engineers_cleared:
+            status = resolve_install("", allow_detect=False)
+        elif self.settings.space_engineers_install:
+            saved = str(self.settings.space_engineers_install)
+            if not incoming or incoming != saved:
+                status = resolve_install(saved, allow_detect=False)
+        self._se_install_status = status
+        self._apply_se_install_state()
+
+    def _apply_se_install_state(self) -> None:
+        status = self._se_install_status
+        if status is None:
+            return
+        path_text = str(status.path) if status.path else ""
+        self.preview_panel.set_se_preview_state(
+            status.valid,
+            path_text,
+            status.reason,
+            cleared=self.settings.space_engineers_cleared,
+        )
+        if status.valid and status.path is not None and not self.settings.space_engineers_cleared:
+            if str(status.path) != self.settings.space_engineers_install:
+                self.settings.space_engineers_install = str(status.path)
+                self.settings_store.save(self.settings)
+            self._load_se_catalog_async(status.path)
+            self.after_idle(self._retry_prewarm_gl)
+
+    def _retry_prewarm_gl(self) -> None:
+        """List-load prewarm can run before install is valid; retry once apply/locate lands."""
+        if self._closing or self.settings.space_engineers_cleared:
+            return
+        status = self._se_install_status
+        if status is None or not getattr(status, "valid", False):
+            return
+        self.preview_panel.prewarm_gl()
+
+    def _load_se_catalog_async(self, install) -> None:
+        generation = self._catalog_token.begin()
+        self.preview_panel.set_catalog_in_flight(True)
+
+        def task():
+            try:
+                catalog = CubeBlockCatalog()
+                catalog.load(install)
+                meshes = MeshLibrary(install)
+                self._ui(lambda: self._on_se_catalog_ready(catalog, meshes, generation))
+            except Exception as exc:
+                message = str(exc)
+
+                def _fail() -> None:
+                    if not catalog_completion_allowed(
+                        self._catalog_token,
+                        generation,
+                        cleared=self.settings.space_engineers_cleared,
+                    ):
+                        return
+                    self.preview_panel.set_catalog_in_flight(False, failed=True)
+                    self.toasts.toast(f"Block catalog failed: {message}", level="warning")
+
+                self._ui(_fail)
+
+        threading.Thread(target=task, daemon=True).start()
+
+    def _on_se_catalog_ready(self, catalog: CubeBlockCatalog, meshes: MeshLibrary, generation: int) -> None:
+        if self._closing:
+            return
+        if not catalog_completion_allowed(
+            self._catalog_token,
+            generation,
+            cleared=self.settings.space_engineers_cleared,
+        ):
+            return
+        self._se_catalog = catalog
+        self._se_meshes = meshes
+        self._rebuild_registry()
+        self.preview_panel.set_catalog_in_flight(False)
+        self.preview_panel.set_se_catalog(catalog, meshes)
+        if catalog:
+            self.footer.set_status(f"Loaded {len(catalog):,} CubeBlocks definitions")
+            from se_assets.compatibility import unknown_installed_blocks
+            unknown = unknown_installed_blocks(catalog)
+            if unknown:
+                self.toasts.toast(
+                    f"Your game has {unknown:,} blocks MBX's block data does not list yet "
+                    "(likely a game update). Use Tools → Refresh block data from game.",
+                    level="warning",
+                )
+
+    def locate_space_engineers(self) -> None:
+        try:
+            chosen = filedialog.askdirectory(title="Select the Space Engineers install folder")
+        except Exception:
+            return
+        if not chosen:
+            return
+        try:
+            root = normalize_install_root(Path(chosen))
+        except Exception:
+            self.after(0, self._warn_invalid_se_folder)
+            return
+        if not validate_install(root):
+            # Defer the warning so dismissing the folder dialog cannot
+            # tear down the Tk mainloop (seen after an SE2 pick on Windows).
+            self.after(0, self._warn_invalid_se_folder)
+            return
+        self._install_token.begin()
+        self.settings.space_engineers_install = str(root)
+        self.settings.space_engineers_cleared = False
+        self.settings_store.save(self.settings)
+        self._se_install_status = resolve_install(str(root), allow_detect=False)
+        self._apply_se_install_state()
+        self.toasts.toast("Space Engineers folder saved. 3D preview will use official models.", level="success")
+
+    def _warn_invalid_se_folder(self) -> None:
+        if self._closing:
+            return
+        try:
+            messagebox.showwarning(
+                "Not a Space Engineers folder",
+                "That folder needs Bin64\\SpaceEngineers.exe, Content\\Data\\CubeBlocks, and Content\\Models.\n\n"
+                "The 2D map stays available until a valid install is selected.",
+                parent=self,
+            )
+        except Exception:
+            pass
+
+    def clear_space_engineers_path(self) -> None:
+        self._jobs.cancel_catalog()
+        self._install_token.begin()
+        self.settings.space_engineers_install = ""
+        self.settings.space_engineers_cleared = True
+        self.settings_store.save(self.settings)
+        self._se_install_status = resolve_install("", allow_detect=False)
+        self._apply_se_install_state()
+        self.preview_panel.set_catalog_in_flight(False)
+        self.preview_panel.set_se_catalog(None)
+        self.toasts.toast("Cleared the Space Engineers path. Using the 2D map.", level="info")
+
     def set_appearance_mode(self, mode: str):
         normalized = TacticalTheme.normalize_appearance_mode(mode)
         ctk.set_appearance_mode(normalized)
@@ -319,7 +553,7 @@ class TacticalCommandCenter(ctk.CTk):
 
     def _rebuild_registry(self):
         self.profile_manager.load_all()
-        self.registry = build_registry(include_builtin=True)
+        self.registry = build_registry(include_builtin=True, catalog=self._se_catalog)
         self.profile_manager.register_profile_categories(self.registry)
         self.enabled_categories = self._resolve_enabled_categories(self.enabled_categories)
         self.scanner = BlueprintScanner(
@@ -422,8 +656,9 @@ class TacticalCommandCenter(ctk.CTk):
             self.footer.set_status(
                 "Categories: " + ", ".join(category_label(name) for name in categories)
             )
+            self._remap_scanned_blueprints()
             if self.selected_blueprint:
-                self._inspect_blueprint_async()
+                self._apply_instant_inspect(self.selected_blueprint)
             self._schedule_rescan()
         except Exception as exc:
             self.scanner.set_enabled_categories(previous)
@@ -438,26 +673,38 @@ class TacticalCommandCenter(ctk.CTk):
     def load_blueprints_async(self):
         self.footer.set_status("Scanning blueprints…")
 
+        generation = self._scan_token.begin()
+
         def load_task():
             try:
                 scan_dir = self.custom_blueprint_dir or None
-                self.blueprints = self.scanner.scan_blueprints(scan_dir)
-                self._ui(self._on_blueprints_loaded)
+                blueprints = self.scanner.scan_blueprints(
+                    scan_dir,
+                    cancel=lambda: not self._scan_token.is_current(generation),
+                )
+                if not self._scan_token.is_current(generation):
+                    return
+                self._ui(lambda bps=blueprints, gen=generation: self._on_blueprints_loaded(bps, gen))
             except FileNotFoundError:
-                self._ui(self._on_scan_not_found)
+                self._ui(lambda gen=generation: self._on_scan_not_found(gen))
             except Exception as exc:
                 error_message = str(exc)
-                self._ui(lambda msg=error_message: self._show_error(f"Scan failed: {msg}"))
+                self._ui(lambda msg=error_message, gen=generation: self._on_scan_error(msg, gen))
 
         threading.Thread(target=load_task, daemon=True).start()
 
-    def _on_blueprints_loaded(self):
+    def _on_blueprints_loaded(self, blueprints=None, generation=None):
+        if generation is not None and not scan_callback_applies(self._scan_token, generation):
+            return
+        if blueprints is not None:
+            self.blueprints = blueprints
         count = len(self.blueprints)
         self.header.set_blueprint_count(count)
         self.footer.set_status(f"{count} blueprint{'s' if count != 1 else ''} loaded")
         self.footer.set_scanned(count)
         self.blueprint_panel.set_blueprints(self.blueprints)
         self.blueprint_panel.set_recent_blueprints(self.settings.recent_blueprints)
+        self.after_idle(self.preview_panel.prewarm_subgrids)
 
         target = self._pending_select_name
         dropped = self._pending_select_name is not None
@@ -473,16 +720,20 @@ class TacticalCommandCenter(ctk.CTk):
             if not found and self.blueprints:
                 self.blueprint_panel.select_blueprint_by_name(self.blueprints[0].display_name)
 
-    def _on_scan_not_found(self):
+    def _on_scan_not_found(self, generation=None):
+        if generation is not None and not scan_callback_applies(self._scan_token, generation):
+            return
         self.blueprints = []
         self.header.set_blueprint_count(0)
         self.footer.set_status("Space Engineers folder not found")
         self.blueprint_panel.set_blueprints([])
-        messagebox.showwarning(
-            "Blueprint folder not found",
-            "The Space Engineers Blueprints folder was not found.\n\n"
-            "Use Open folder or drop a blueprint folder here.",
-        )
+        self.toasts.toast("No blueprint folder found. Use Open folder or drop a blueprint folder here.",
+                          level="warning")
+
+    def _on_scan_error(self, message: str, generation=None) -> None:
+        if generation is not None and not scan_callback_applies(self._scan_token, generation):
+            return
+        self._show_error(message)
 
     def browse_blueprint_dir(self):
         chosen = filedialog.askdirectory(title="Open Blueprints folder", mustexist=True)
@@ -498,15 +749,23 @@ class TacticalCommandCenter(ctk.CTk):
     # ------------------------------------------------------------------
 
     def on_blueprint_select(self, bp: BlueprintInfo):
+        self._inspect_token.cancel()
+        if self._preview_after_id is not None:
+            self.after_cancel(self._preview_after_id)
+            self._preview_after_id = None
         self.selected_blueprint = bp
         self.settings_store.add_recent_blueprint(self.settings, bp.display_name)
         self.blueprint_panel.set_recent_blueprints(self.settings.recent_blueprints)
 
         self.control_panel.update_details(bp)
+        self.preview_panel.begin_blueprint_switch(bp.path, bp.display_name)
+        cached = self._documents.get(bp.path)
+        self._document = cached
+        if self.preview_panel.current_tab() == "Subgrids":
+            self._ensure_subgrids_document()
         self.preview_panel.update_intel(bp, self.conversion_mode)
-        self._update_convert_state()
+        self._apply_instant_inspect(bp)
         self.footer.set_status(f"Selected: {bp.display_name}")
-        self._inspect_blueprint_async()
 
     def _get_selected_blueprint_file(self) -> Optional[str]:
         if not self.selected_blueprint:
@@ -531,16 +790,16 @@ class TacticalCommandCenter(ctk.CTk):
             self.toasts.toast(f"That direction does not merge: {exc}", level="error", duration=6000)
             return
         self._invalidate_preview_counts()
+        self._remap_scanned_blueprints()
         if self.selected_blueprint:
             self.preview_panel.update_intel(self.selected_blueprint, mode)
-            self._inspect_blueprint_async()
+            self._apply_instant_inspect(self.selected_blueprint)
         else:
             self._update_convert_state()
         self.footer.set_status("Heavy → Light" if mode == "heavy_to_light" else "Light → Heavy")
 
     def _invalidate_preview_counts(self):
-        """Drop in-flight inspect results and freeze Convert on stale scanner totals."""
-        self._inspect_generation += 1
+        """Freeze Convert until instant inspect rematerializes counts for the new mapping."""
         self._preview_convert_count = None
         self.control_panel.mark_counts_stale()
 
@@ -575,114 +834,147 @@ class TacticalCommandCenter(ctk.CTk):
             self._pending_select_name = self.selected_blueprint.display_name
         self.load_blueprints_async()
 
-    def _schedule_preview(self):
-        self._inspect_blueprint_async()
-
-    def _run_scheduled_preview(self):
-        self._preview_after_id = None
-        self._inspect_blueprint_async()
-
-    def _inspect_blueprint_async(self):
-        if not self.selected_blueprint or self._closing:
+    def _remap_scanned_blueprints(self) -> None:
+        if not getattr(self.scanner, "_records", None):
             return
-        if self._preview_after_id is not None:
-            self.after_cancel(self._preview_after_id)
-        self._preview_after_id = self.after(90, self._run_inspect_now)
+        remapped = self.scanner.remap_cached()
+        self.blueprints = remapped
+        selected_name = self.selected_blueprint.display_name if self.selected_blueprint else None
+        self.blueprint_panel.set_blueprints(remapped)
+        if selected_name:
+            found = next((bp for bp in remapped if bp.display_name == selected_name), None)
+            if found is not None:
+                self.selected_blueprint = found
+                self.blueprint_panel.select_blueprint_by_name(selected_name, notify=False)
 
-    def _run_inspect_now(self):
-        self._preview_after_id = None
-        if not self.selected_blueprint or self._closing:
+    def _apply_instant_inspect(self, bp: BlueprintInfo, *, force_tabs: bool = False) -> None:
+        """Fill Convert from scan counts. Overview / Preview / Analytics / SE2 stay off Tk on Subgrids."""
+        mapping = self.converter.replacer.mapping
+        on_subgrids = (not force_tabs) and self.preview_panel.current_tab() == "Subgrids"
+        if on_subgrids:
+            preview_count = convertible_total(bp)
+            self.preview_panel.load_xml(bp.path / "bp.sbc", f"Source: {bp.name}")
+            self._update_convert_state(preview_count)
+            self.control_panel.set_pending_change_count(preview_count)
+            self._instant_tabs_stale = True
             return
-        self._inspect_generation += 1
-        generation = self._inspect_generation
-        bp = self.selected_blueprint
-        bp_file = bp.path / "bp.sbc"
-        mode = self.conversion_mode
-        categories = list(self.enabled_categories)
-        reverse = mode == "heavy_to_light"
-
-        def task():
-            try:
-                # Profiles are already registered on self.registry. Reloading them
-                # with include_profiles=True would disagree with _build_converter().
-                replacer = ArmorBlockReplacer(
-                    verbose=False,
-                    reverse=reverse,
-                    enabled_categories=categories,
-                    registry=self.registry,
-                    include_profiles=False,
-                )
-                tree = safe_xml.parse(bp_file)
-                root = tree.getroot()
-                replacer.blocks_scanned = 0
-                replacer.replacements_made = 0
-                replacer.change_log = []
-                replacer.replace_blocks(tree, dry_run=True)
-                before_counts: Dict[str, int] = {}
-                after_counts: Dict[str, int] = {}
-                for source, target in replacer.change_log:
-                    before_counts[source] = before_counts.get(source, 0) + 1
-                    after_counts[target] = after_counts.get(target, 0) + 1
-                report = replacer.get_dry_run_report()
-                analytics = self.analytics_engine.analyze_root(root, blueprint_name=bp.name)
-                comparison = self.analytics_engine.compare_conversion_cost_from_result(
-                    analytics,
-                    replacer.mapping,
-                    mode,
-                )
-                structure = SubgridHierarchyParser.parse_element(root)
-                voxels = GridMatrixVisualizer.extract_voxels_from_root(root)
-                self._ui(
-                    lambda: self._on_inspect_ready(
-                        generation,
-                        bp,
-                        before_counts,
-                        after_counts,
-                        report,
-                        analytics,
-                        comparison,
-                        structure,
-                        voxels,
-                    )
-                )
-            except Exception as exc:
-                error_message = str(exc)
-                self._ui(lambda msg=error_message: self._on_inspect_error(generation, msg))
-
-        threading.Thread(target=task, daemon=True).start()
-
-    def _on_inspect_ready(
-        self,
-        generation: int,
-        bp: BlueprintInfo,
-        before_counts,
-        after_counts,
-        report,
-        analytics,
-        comparison,
-        structure,
-        voxels,
-    ):
-        if self._closing or generation != self._inspect_generation:
-            return
-        if not self.selected_blueprint or self.selected_blueprint.path != bp.path:
-            return
+        before_counts, after_counts, report, preview_count = dry_run_from_counts(
+            bp.subtype_counts or {},
+            mapping,
+        )
+        analytics = self.analytics_engine.analyze_counts(
+            bp.subtype_counts or {},
+            blueprint_name=bp.name,
+            grid_size=bp.grid_size,
+            thruster_forwards=getattr(bp, "thruster_forwards", None),
+            thruster_count=getattr(bp, "thruster_count", None),
+            block_count=bp.block_count,
+        )
+        comparison = self.analytics_engine.compare_conversion_cost_from_result(
+            analytics,
+            mapping,
+            self.conversion_mode,
+        )
         self._latest_analytics = analytics
         self._latest_comparison = comparison
         self.preview_panel.show_preview_diff(before_counts, after_counts, report, switch_tab=False)
         self.preview_panel.update_analytics(analytics, comparison)
         self.preview_panel.update_se2_transition(bp, compute_se2_readiness(analytics.block_counts))
-        try:
-            self.preview_panel.update_subgrids(structure, voxels=voxels)
-        except Exception as exc:
-            self.toasts.toast(f"Map view failed: {exc}", level="warning")
         self.preview_panel.load_xml(bp.path / "bp.sbc", f"Source: {bp.name}")
-        preview_count = sum(before_counts.values()) if before_counts else 0
         self._update_convert_state(preview_count)
         self.control_panel.set_pending_change_count(preview_count)
+        self._instant_tabs_stale = False
 
-    def _on_inspect_error(self, generation: int, message: str):
-        if self._closing or generation != self._inspect_generation:
+    def _fill_hidden_preview_tabs(self) -> None:
+        if not self._instant_tabs_stale or not self.selected_blueprint:
+            return
+        self._apply_instant_inspect(self.selected_blueprint, force_tabs=True)
+
+    def _subgrids_will_show_3d(self) -> bool:
+        preview = getattr(self.preview_panel, "ship_preview", None)
+        return bool(preview is not None and preview.will_show_3d())
+
+    def _publish_subgrids_document(self, doc: BlueprintDocument) -> None:
+        voxels, blocks = subgrids_map_payload(self._subgrids_will_show_3d(), doc)
+        self.preview_panel.update_subgrids(
+            doc.structure,
+            voxels=voxels,
+            blocks=blocks,
+            scene=doc.scene,
+            path=doc.path.parent,
+            generation=self.preview_panel.subgrids_generation,
+            ship_name=doc.display_name,
+        )
+
+    def _ensure_subgrids_document(self) -> None:
+        if not self.selected_blueprint or self._closing:
+            return
+        if self.preview_panel.subgrids_generation == 0:
+            self.preview_panel.begin_blueprint_switch(
+                self.selected_blueprint.path,
+                self.selected_blueprint.display_name,
+            )
+        cached = self._documents.get(self.selected_blueprint.path)
+        if cached is not None:
+            self._document = cached
+            if cached._map_blocks is None:
+                self._inspect_blueprint_async(immediate=True)
+                if not self._subgrids_will_show_3d():
+                    return
+            try:
+                self._publish_subgrids_document(cached)
+            except Exception as exc:
+                self.toasts.toast(f"Map view failed: {exc}", level="warning")
+            return
+        self._inspect_blueprint_async(immediate=True)
+
+    def _inspect_blueprint_async(self, immediate: bool = False):
+        if not self.selected_blueprint or self._closing:
+            return
+        if self._preview_after_id is not None:
+            self.after_cancel(self._preview_after_id)
+        delay = 16 if immediate or self.preview_panel.current_tab() == "Subgrids" else 90
+        self._preview_after_id = self.after(delay, self._run_inspect_now)
+
+    def _run_inspect_now(self):
+        self._preview_after_id = None
+        if not self.selected_blueprint or self._closing:
+            return
+        generation = self._inspect_token.begin()
+        bp = self.selected_blueprint
+
+        def task():
+            try:
+                doc = self._documents.get_or_load(bp.path, token=self._inspect_token, generation=generation)
+                from ui.widgets.ship_canvas import voxels_to_blocks
+
+                doc.ensure_map_blocks(voxels_to_blocks)
+                self._ui(lambda: self._on_document_ready(generation, bp, doc))
+            except CancelledError:
+                return
+            except Exception as exc:
+                error_message = str(exc)
+                self._ui(lambda msg=error_message, ship=bp: self._on_inspect_error(generation, ship, msg))
+
+        threading.Thread(target=task, daemon=True).start()
+
+    def _on_document_ready(self, generation: int, bp: BlueprintInfo, doc: BlueprintDocument):
+        if self._closing:
+            return
+        selected = self.selected_blueprint.path if self.selected_blueprint else None
+        if not inspect_result_applies(self._inspect_token, generation, selected, bp.path):
+            return
+        self._document = doc
+        try:
+            self._publish_subgrids_document(doc)
+        except Exception as exc:
+            self.toasts.toast(f"Map view failed: {exc}", level="warning")
+
+    def _on_inspect_error(self, generation: int, bp: BlueprintInfo, message: str):
+        if self._closing:
+            return
+        selected = self.selected_blueprint.path if self.selected_blueprint else None
+        if not inspect_result_applies(self._inspect_token, generation, selected, bp.path):
             return
         self._show_error(f"Preview failed: {message}")
         self._update_convert_state()
@@ -736,17 +1028,19 @@ class TacticalCommandCenter(ctk.CTk):
     def _on_conversion_complete(self, dest_path: Path, scanned: int, converted: int):
         self.control_panel.progress.stop()
         self._converted_count += converted
-        self._undo_stack.append(dest_path)
+        self._remember_output(dest_path)
         self.footer.set_scanned(scanned)
         self.footer.set_converted(self._converted_count)
         self.footer.set_status("Copy created")
         self._update_convert_state()
 
         preview_file = dest_path / "bp.sbc"
-        if not preview_file.exists():
-            preview_file = dest_path / "blueprint.json"
         if preview_file.exists():
             self.preview_panel.load_xml(preview_file, f"Converted: {dest_path.name}")
+        elif (dest_path / "grid.json").exists():
+            # Native SE2 output is JSON, not SE1 XML. Keep the XML/3D source
+            # path untouched and show an explicit native-export handoff.
+            self.preview_panel.show_native_export(dest_path, scanned, converted)
         mod_warning = self.converter.last_mod_block_warning
         spawn_note = mod_warning + "\n\n" + BINARY_CACHE_PLAYER_NOTE if mod_warning else BINARY_CACHE_PLAYER_NOTE
         messagebox.showwarning("Check this copy before you spawn it", spawn_note)
@@ -814,7 +1108,7 @@ class TacticalCommandCenter(ctk.CTk):
     def _on_vanillafy_complete(self, dest_path: Path, scanned: int, converted: int):
         self.control_panel.progress.stop()
         self._converted_count += converted
-        self._undo_stack.append(dest_path)
+        self._remember_output(dest_path)
         self.footer.set_scanned(scanned)
         self.footer.set_converted(self._converted_count)
         self.footer.set_status("DLC replaced")
@@ -839,8 +1133,8 @@ class TacticalCommandCenter(ctk.CTk):
         confirm = messagebox.askyesno(
             "Rescale Grid Size",
             f"Create a {suggested_grid.lower()}-grid copy of '{bp.display_name}'?\n\n"
-            f"Block subtypes and coordinates are scaled from {current_grid} to {suggested_grid}. "
-            "The original blueprint is not changed.",
+            f"Single-grid armor only: changes cell size from {current_grid} to {suggested_grid} while keeping connected cell coordinates. "
+            "Functional blocks and mechanical subgrids are unsupported. The original blueprint is not changed.",
             icon="question",
         )
         if not confirm:
@@ -863,7 +1157,7 @@ class TacticalCommandCenter(ctk.CTk):
     def _on_scale_complete(self, dest_path: Path, scanned: int, converted: int, target_grid: str):
         self.control_panel.progress.stop()
         self._converted_count += converted
-        self._undo_stack.append(dest_path)
+        self._remember_output(dest_path)
         self.footer.set_scanned(scanned)
         self.footer.set_converted(self._converted_count)
         self.footer.set_status(f"Scaled to {target_grid}")
@@ -1085,7 +1379,7 @@ class TacticalCommandCenter(ctk.CTk):
         if result.total_subgrids <= 1:
             self.toasts.toast("Single grid detected. Nothing to split.", level="info")
             return
-        self._undo_stack.append(result.output_directory)
+        self._remember_output(result.output_directory)
         self.toasts.toast(
             f"Created {result.total_subgrids} printable sub-blueprints in {result.output_directory.name}.",
             level="success",
@@ -1124,6 +1418,117 @@ class TacticalCommandCenter(ctk.CTk):
         self._start_named_conversion(
             "Upgrading to Prototech…",
             lambda: self.converter.upgrade_to_prototech(bp.path),
+        )
+
+    def edit_server_limits(self) -> None:
+        """Assembler efficiency and server limits used by Analytics; saved in settings."""
+        window = ctk.CTkToplevel(self)
+        window.title("Server limits")
+        window.transient(self)
+        fields = (
+            ("Assembler efficiency (1 = realistic, 3, 10)", "assembler_efficiency", self.settings.assembler_efficiency),
+            ("PCU limit for the whole blueprint (0 = none)", "pcu_limit", self.settings.pcu_limit),
+            ("Block limit for the whole blueprint (0 = none)", "block_limit", self.settings.block_limit),
+        )
+        entries = {}
+        for row, (label, key, value) in enumerate(fields):
+            ctk.CTkLabel(window, text=label, anchor="w").grid(row=row, column=0, sticky="w", padx=12, pady=6)
+            entry = ctk.CTkEntry(window, width=110)
+            entry.insert(0, f"{value:g}" if isinstance(value, float) else str(value))
+            entry.grid(row=row, column=1, padx=12, pady=6)
+            entries[key] = entry
+
+        def save() -> None:
+            try:
+                efficiency = float(entries["assembler_efficiency"].get().strip() or "1")
+                pcu = int(entries["pcu_limit"].get().strip() or "0")
+                blocks = int(entries["block_limit"].get().strip() or "0")
+            except ValueError:
+                self.toasts.toast("Use numbers: efficiency above 0, limits 0 or more.", level="warning")
+                return
+            if efficiency <= 0 or pcu < 0 or blocks < 0:
+                self.toasts.toast("Use numbers: efficiency above 0, limits 0 or more.", level="warning")
+                return
+            self.settings.assembler_efficiency = efficiency
+            self.settings.pcu_limit = pcu
+            self.settings.block_limit = blocks
+            self.settings_store.save(self.settings)
+            self.analytics_engine.assembler_efficiency = efficiency
+            self.analytics_engine.pcu_limit = pcu
+            self.analytics_engine.block_limit = blocks
+            window.destroy()
+            if self.selected_blueprint is not None:
+                self._apply_instant_inspect(self.selected_blueprint, force_tabs=True)
+            self.toasts.toast("Server limits saved.", level="success")
+
+        ctk.CTkButton(window, text="Save", command=save).grid(row=len(fields), column=1, padx=12, pady=(6, 12))
+        window.after(50, window.grab_set)
+
+    def refresh_block_data(self) -> None:
+        """Re-read block IDs, sizes, costs and variant groups from the installed game."""
+        status = self._se_install_status
+        if status is None or not getattr(status, "valid", False) or status.path is None:
+            self.toasts.toast("Locate Space Engineers first (File → Locate Space Engineers…).", level="warning")
+            return
+        install = status.path
+        self.footer.set_status("Refreshing block data from your game…")
+
+        def task():
+            try:
+                from se_assets.compatibility import refresh_local_catalog
+                count = refresh_local_catalog(install)
+            except Exception as exc:
+                message = str(exc)
+                self._ui(lambda: self.toasts.toast(f"Could not refresh block data: {message}", level="error"))
+                return
+
+            def done():
+                self.analytics_engine = BlueprintAnalyticsEngine(
+                    assembler_efficiency=self.settings.assembler_efficiency,
+                    pcu_limit=self.settings.pcu_limit,
+                    block_limit=self.settings.block_limit,
+                )
+                self._rebuild_registry()
+                self.footer.set_status(f"Block data refreshed: {count:,} blocks")
+                self.toasts.toast(f"Block data refreshed from your game: {count:,} blocks.", level="success")
+
+            self._ui(done)
+
+        threading.Thread(target=task, daemon=True).start()
+
+    def make_dlc_free_blueprint(self):
+        if not self.selected_blueprint:
+            self.toasts.toast("Select a blueprint first.", level="warning")
+            return
+        bp = self.selected_blueprint
+        confirm = messagebox.askyesno(
+            "Make DLC-free copy",
+            f"Create a DLC-free copy of '{bp.display_name}'?\n\n"
+            "DLC blocks become the same-size base-game variant. Blocks without one stay, "
+            "and you get a list of them. The original blueprint is not changed.",
+        )
+        if not confirm:
+            return
+
+        def worker():
+            from mappings.dlc_substitution import dlc_free_pairs
+            from se_assets.compatibility import baseline_catalog
+            from se_assets.dlc_free import scan_blueprint_dlc
+
+            dest, scanned, converted = self.converter.make_dlc_free(bp.path)
+            report = scan_blueprint_dlc(dest / "bp.sbc", baseline_catalog(), dlc_free_pairs())
+            self._ui(lambda: self._show_dlc_leftovers(dest, report))
+            return dest, scanned, converted
+
+        self._start_named_conversion("Making a DLC-free copy…", worker)
+
+    def _show_dlc_leftovers(self, dest, report) -> None:
+        if self._closing or not report.dlc_blocks:
+            return
+        messagebox.showinfo(
+            "Some blocks still need DLC",
+            f"{dest.name}\n\n" + "\n".join(report.summary_lines()),
+            parent=self,
         )
 
     def harden_active_armor(self):
@@ -1178,6 +1583,18 @@ class TacticalCommandCenter(ctk.CTk):
 
         self._start_named_conversion("Lightening outer hull…", worker)
 
+    def show_se2_transfer_help(self) -> None:
+        messagebox.showinfo(
+            "Move a whole ship to Space Engineers 2",
+            "Keen's own Grid Exporter mod for Space Engineers 1 is the supported way to move whole ships "
+            "to SE2. It runs inside SE1 and writes a GridExport.txt; SE2 imports files placed in "
+            "%APPDATA%\\SpaceEngineers2\\SE1GridsToImport.\n\n"
+            "Before exporting, MBX can get the ship ready: Tools → Make DLC-free copy, armor swaps, "
+            "and Analytics → Server limits.\n\n"
+            "MBX's own SE2 export (Tools menu) is experimental and covers armor on a single grid only.",
+            parent=self,
+        )
+
     def export_se2_blueprint(self):
         if not self.selected_blueprint:
             self.toasts.toast("Select a blueprint first.", level="warning")
@@ -1189,7 +1606,35 @@ class TacticalCommandCenter(ctk.CTk):
 
             return SE2MigrationBridge.migrate_se1_to_se2(bp.path)
 
-        self._start_named_conversion("Exporting SE2 JSON…", worker)
+        self._start_named_conversion("Exporting native SE2 blueprint…", worker)
+
+    def validate_se2_blueprint(self):
+        bp = self.selected_blueprint
+        if bp is None:
+            return
+        self.preview_panel.se2_status_title.configure(text="Checking installed SE2 definitions…")
+        def task():
+            from engine_compat import EngineVersionDetector
+            report = EngineVersionDetector.inspect_compatibility(bp.path)
+            def apply():
+                if self.selected_blueprint is not None and self.selected_blueprint.path == bp.path:
+                    self.preview_panel.show_native_se2_report(report)
+            self._ui(apply)
+        threading.Thread(target=task, daemon=True).start()
+
+    def import_se2_blueprint(self):
+        from se_assets.se2_catalog import blueprint_root
+        source = filedialog.askopenfilename(title="Open native SE2 grid.json", initialdir=str(blueprint_root()),
+                                           filetypes=[("Native SE2 blueprint", "grid.json")])
+        if not source:
+            return
+        parent = filedialog.askdirectory(title="Choose the SE1 Blueprint folder for a new copy")
+        if not parent:
+            return
+        def worker():
+            from engine_compat import SE2MigrationBridge
+            return SE2MigrationBridge.migrate_se2_to_se1(Path(source), Path(parent) / f"SE1_{Path(source).parent.name}")
+        self._start_named_conversion("Importing native SE2 armor…", worker)
 
     def _start_named_conversion(self, status: str, worker):
         self.control_panel.set_convert_enabled(False)
@@ -1291,7 +1736,8 @@ class TacticalCommandCenter(ctk.CTk):
     ):
         self.control_panel.progress.stop()
         self._converted_count += converted
-        self._undo_stack.extend(created_paths)
+        for output in created_paths:
+            self._remember_output(output)
         self.footer.set_scanned(scanned)
         self.footer.set_converted(self._converted_count)
         self.footer.set_status("Batch complete")
@@ -1311,20 +1757,35 @@ class TacticalCommandCenter(ctk.CTk):
             self.toasts.toast(message, level="success")
         self.load_blueprints_async()
 
+    def _remember_output(self, output: Path):
+        output = Path(output).resolve()
+        try:
+            self._undo_fingerprints[output] = BlueprintConverter._output_fingerprint(output)
+        except (OSError, ValueError):
+            self.toasts.toast("Copy created, but undo is unavailable because the output could not be verified.", level="warning")
+            return
+        self._undo_stack.append(output)
+
     def undo_last_conversion(self):
         if not self._undo_stack:
             self.toasts.toast("Nothing to undo.", level="info")
             return
-        last = self._undo_stack.pop()
+        last = self._undo_stack[-1]
         try:
             if last.exists() and last.is_dir():
                 import shutil
 
+                expected = self._undo_fingerprints.get(last)
+                if expected is None or expected != BlueprintConverter._output_fingerprint(last):
+                    raise ValueError("The converted copy has changed. It was kept to protect your edits.")
                 shutil.rmtree(last)
+                self._undo_stack.pop()
+                self._undo_fingerprints.pop(last, None)
                 self.toasts.toast(f"Removed {last.name}", level="success")
                 self.footer.set_status("Copy removed")
                 self.load_blueprints_async()
             else:
+                self._undo_stack.pop()
                 self.toasts.toast("Last converted folder no longer exists.", level="warning")
         except Exception as exc:
             self.toasts.toast(f"Undo failed: {exc}", level="error")
@@ -1337,10 +1798,11 @@ class TacticalCommandCenter(ctk.CTk):
         if not self.selected_blueprint:
             self.toasts.toast("Select a blueprint first.", level="warning")
             return
-        self._inspect_blueprint_async()
+        self._apply_instant_inspect(self.selected_blueprint)
 
     def refresh_analytics_async(self):
-        self._inspect_blueprint_async()
+        if self.selected_blueprint:
+            self._apply_instant_inspect(self.selected_blueprint)
 
     def export_comparison_csv(self):
         if not self._latest_comparison:
@@ -1373,6 +1835,9 @@ class TacticalCommandCenter(ctk.CTk):
     def apply_health_fix(self, fix_id: str):
         if not self.selected_blueprint:
             return
+        if fix_id == "dlc_free":
+            self.make_dlc_free_blueprint()
+            return
         from blueprint_analytics import write_repair_copy
 
         bp = self.selected_blueprint
@@ -1388,7 +1853,7 @@ class TacticalCommandCenter(ctk.CTk):
         except Exception as exc:
             self.toasts.toast(f"Fix '{fix_id}' could not be applied: {exc}", level="warning")
             return
-        self._undo_stack.append(dest)
+        self._remember_output(dest)
         self.toasts.toast(
             f"Created {dest.name}. The original blueprint was not changed.",
             level="success",
@@ -1481,7 +1946,10 @@ class TacticalCommandCenter(ctk.CTk):
         if self._closing:
             os._exit(0)
         self._closing = True
-        self._inspect_generation += 1
+        try:
+            self._jobs.cancel_stale()
+        except Exception:
+            pass
         for attr in ("_rescan_after_id", "_preview_after_id"):
             job = getattr(self, attr, None)
             if job is not None:

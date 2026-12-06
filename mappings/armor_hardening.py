@@ -109,7 +109,7 @@ class ArmorHardeningEngine:
                     hardened_count += 1
 
         ET.indent(tree, space="  ", level=0)
-        safe_xml.safe_write(tree, dest_sbc)
+        tree.write(dest_sbc, encoding="utf-8", xml_declaration=True)
 
         return HardeningResult(
             total_blocks_scanned=len(all_blocks),
@@ -180,7 +180,7 @@ class ArmorHardeningEngine:
                     lightened_count += 1
 
         ET.indent(tree, space="  ", level=0)
-        safe_xml.safe_write(tree, dest_sbc)
+        tree.write(dest_sbc, encoding="utf-8", xml_declaration=True)
 
         return HardeningResult(
             total_blocks_scanned=len(all_blocks),
