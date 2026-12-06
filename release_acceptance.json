@@ -11,7 +11,7 @@
     "unified_python312": {
       "status": "PENDING",
       "evidence": [
-        "Local run 2026-12-06 on the merged MBX tree: 401 passed under xvfb; CI run pending"
+        "Local run 2026-12-06 on the merged MBX tree: 408 passed under xvfb; CI run pending"
       ]
     },
     "catalog_validation": {

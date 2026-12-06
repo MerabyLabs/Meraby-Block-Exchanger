@@ -115,8 +115,9 @@ public void Main(string argument, UpdateType updateSource) {
             fixes.append("Added standard public Program() constructor with UpdateFrequency.")
 
         # 4. Fix unbalanced braces
-        open_braces = code.count("{")
-        close_braces = code.count("}")
+        structural = mask_csharp_non_code(code)
+        open_braces = structural.count("{")
+        close_braces = structural.count("}")
         if open_braces > close_braces:
             diff = open_braces - close_braces
             code = code.rstrip() + "\n" + ("}" * diff) + "\n"

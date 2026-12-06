@@ -185,3 +185,42 @@ def test_cli_dlc_free_writes_a_copy_and_lists_leftovers(tmp_path: Path, monkeypa
     text = capsys.readouterr().out
     assert "Replacements made: 1" in text
     assert kept[1] in text and "have no base-game twin" in text
+
+
+def test_refining_time_uses_the_ore_rate_table():
+    times = BlueprintAnalyticsEngine.calculate_refining_time({"Iron Ore": 750.0})
+    assert times["Iron Ore"] == pytest.approx(37.5)
+
+
+def test_pb_fixer_ignores_braces_inside_strings_and_comments():
+    from pb_doctor.script_fixer import ScriptFixer
+
+    script = 'public Program() {}\npublic void Main(string a, UpdateType u) {\n    Echo("{"); // {\n}\n'
+    fixed, fixes = ScriptFixer.fix_script(script)
+    assert not any("closing brace" in f for f in fixes)
+    assert fixed.count("}") == script.count("}")
+
+
+def test_workshop_fallback_sbc_is_imported_as_bp_sbc(tmp_path: Path, monkeypatch):
+    from workshop_sync.steam_fetcher import SteamWorkshopFetcher, WorkshopItem
+
+    source = tmp_path / "123"
+    source.mkdir()
+    (source / "MyShip.sbc").write_text("<Definitions/>", encoding="utf-8")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    item = WorkshopItem(workshop_id="123", folder_path=source, sbc_path=source / "MyShip.sbc", title="t")
+    dest = SteamWorkshopFetcher.import_to_local_blueprints(item)
+    assert (dest / "bp.sbc").is_file()
+
+
+@pytest.mark.parametrize("name", ["C:/evil/bp.sbc", "../bp.sbc", "/abs/bp.sbc", "a\\..\\..\\bp.sbc"])
+def test_modio_zip_rejects_escaping_entries(tmp_path: Path, name: str):
+    import zipfile
+
+    from workshop_sync.modio_fetcher import ModioFetcher
+
+    archive = tmp_path / "bad.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr(name, "<Definitions/>")
+    with pytest.raises(ValueError, match="Illegal zip entry"):
+        ModioFetcher.extract_zip_blueprint(archive, tmp_path / "out")

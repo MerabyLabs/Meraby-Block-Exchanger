@@ -6,7 +6,7 @@ from functools import lru_cache
 import json
 import os
 from pathlib import Path
-from typing import Dict, Mapping, Optional
+from typing import Dict, Mapping, Optional, Tuple
 
 from resource_paths import resource_path
 from se_assets.block_identity import BlockIdentity, normalize_type
@@ -38,8 +38,13 @@ def catalog_payload() -> dict:
     return shipped
 
 
+@lru_cache(maxsize=1)
+def variant_groups() -> Dict[str, Tuple[str, ...]]:
+    """Group name -> "Type/Subtype" tokens: the blocks the game's G-menu cycles through."""
+    return {name: tuple(members) for name, members in catalog_payload().get("variant_groups", {}).items()}
+
+
 def reset_catalog_caches() -> None:
-    from se_assets.dlc_free import variant_groups
     catalog_payload.cache_clear()
     baseline_catalog.cache_clear()
     variant_groups.cache_clear()

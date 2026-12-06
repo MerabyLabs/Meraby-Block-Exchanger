@@ -10,21 +10,13 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from functools import lru_cache
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional
 
 import safe_xml
 from se_assets.block_identity import BlockIdentity
+from se_assets.compatibility import variant_groups
 from se_assets.cube_catalog import BlockDefinition, CubeBlockCatalog
-
-
-@lru_cache(maxsize=1)
-def variant_groups() -> Dict[str, Tuple[str, ...]]:
-    """Group name -> "Type/Subtype" tokens from the shipped catalog."""
-    from se_assets.compatibility import catalog_payload
-    payload = catalog_payload()
-    return {name: tuple(members) for name, members in payload.get("variant_groups", {}).items()}
 
 
 def _signature(definition: BlockDefinition) -> tuple:

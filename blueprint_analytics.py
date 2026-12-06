@@ -836,7 +836,7 @@ class BlueprintAnalyticsEngine:
         mult = max(0.1, refinery_speed_mult)
         times: Dict[str, float] = {}
         for ore, amount in ore_totals.items():
-            rate = ORE_RATES.get(ore.lower(), 1.0) * mult
+            rate = ORE_RATES.get(ore.removesuffix(" Ore").lower(), 1.0) * mult
             times[ore] = round(amount / rate, 1) if rate > 0 else 0.0
         return times
 
