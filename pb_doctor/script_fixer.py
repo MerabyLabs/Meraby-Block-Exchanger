@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import List, Tuple
 
+from pb_doctor.whitelist_rules import mask_csharp_non_code
+
 
 class ScriptFixer:
     """Automated C# Ingame Script repair and modernization engine."""
@@ -98,13 +100,15 @@ public void Main(string argument, UpdateType updateSource) {
             code = cls.ALL_USINGS_REGEX.sub("", code)
             fixes.append(f"Stripped {len(usings_found)} 'using' directive(s) for in-game PB compatibility.")
 
-        # 2. Check and fix missing Main()
-        if not re.search(r"\bvoid\s+Main\s*\(", code, re.IGNORECASE):
+        # 2. Check and fix missing Main() (ignore comments and string literals)
+        masked = mask_csharp_non_code(code)
+        if not re.search(r"\bvoid\s+Main\s*\(", masked, re.IGNORECASE):
             code += "\n\n// [AUTO-FIX] Added missing Main entry point\npublic void Main(string argument, UpdateType updateSource) {\n    Echo(\"PB Active\");\n}\n"
             fixes.append("Added missing void Main() entry point method.")
 
         # 3. Check and fix missing Program() constructor
-        if not re.search(r"\bProgram\s*\(\s*\)", code):
+        masked = mask_csharp_non_code(code)
+        if not re.search(r"\bProgram\s*\(\s*\)", masked):
             # Prepend constructor if Main exists
             constructor_stub = "// [AUTO-FIX] Added standard Program constructor\npublic Program() {\n    Runtime.UpdateFrequency = UpdateFrequency.Update100;\n}\n\n"
             code = constructor_stub + code

@@ -65,3 +65,16 @@ marketing_research.md
 MARKET_RESEARCH.md
 market_research/
 *.local.md
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+
+# Environment and credentials (never publish)
+.env
+.env.*
+*.pem
+
+# Local-only development materials (never publish)
+secrets/
+

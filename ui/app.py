@@ -1,6 +1,5 @@
 """
-Main Application Window
-Integrates all panel components into the Tactical Command Center.
+Main window for Meraby Block Exchanger (MBX).
 """
 
 from __future__ import annotations
@@ -37,6 +36,9 @@ from blueprint_document import (
 from blueprint_scanner import BlueprintInfo, BlueprintScanner
 from mapping_profiles import ProfileManager
 from mappings import build_registry
+from blueprint_mod_warning import warning_for_blueprint_file
+from mappings.registry import MappingValidationError, coerce_mergeable_categories
+from se_armor_replacer import BINARY_CACHE_PLAYER_NOTE
 from ui.blueprint_panel import BlueprintPanel
 from ui.control_panel import ControlPanel
 from ui.dragdrop_windows import WindowsFileDropTarget
@@ -74,7 +76,7 @@ class TacticalCommandCenter(ctk.CTk):
         super().__init__()
         TacticalTheme.resolve_fonts()
 
-        self.title("SE Block Exchanger")
+        self.title("Meraby Block Exchanger")
         self.geometry("1360x900")
         self.configure(fg_color=TacticalTheme.BG_DARK)
         self.minsize(1080, 700)
@@ -91,7 +93,13 @@ class TacticalCommandCenter(ctk.CTk):
         self.registry = build_registry(include_builtin=True)
         self.profile_manager.register_profile_categories(self.registry)
 
-        self.enabled_categories = self._resolve_enabled_categories(self.settings.enabled_categories)
+        self.enabled_categories, repaired = coerce_mergeable_categories(
+            self.registry,
+            self._resolve_enabled_categories(self.settings.enabled_categories),
+        )
+        if repaired:
+            self.settings.enabled_categories = list(self.enabled_categories)
+            self.settings_store.save(self.settings)
         self.conversion_mode = "light_to_heavy"
 
         self.scanner = BlueprintScanner(
@@ -299,7 +307,7 @@ class TacticalCommandCenter(ctk.CTk):
         help_menu.add_command(label="Discord", command=lambda: webbrowser.open("https://discord.com/"))
         help_menu.add_command(
             label="Report an Issue",
-            command=lambda: webbrowser.open("https://github.com/MerabyLabs/SE-Block-Exchanger/issues"),
+            command=lambda: webbrowser.open("https://github.com/MerabyLabs/Meraby-Block-Exchanger/issues"),
         )
         menubar.add_cascade(label="Help", menu=help_menu)
         self.configure(menu=menubar)
@@ -753,9 +761,18 @@ class TacticalCommandCenter(ctk.CTk):
     # ------------------------------------------------------------------
 
     def set_conversion_mode(self, mode: str):
+        previous = self.conversion_mode
         self.conversion_mode = mode
-        self.scanner.set_reverse(mode == "heavy_to_light")
-        self.converter = self._build_converter()
+        try:
+            self.scanner.set_reverse(mode == "heavy_to_light")
+            self.converter = self._build_converter()
+        except MappingValidationError as exc:
+            self.conversion_mode = previous
+            self.scanner.set_reverse(previous == "heavy_to_light")
+            self.converter = self._build_converter()
+            self.control_panel._set_mode(previous, notify=False)
+            self.toasts.toast(f"That direction does not merge: {exc}", level="error", duration=6000)
+            return
         self._invalidate_preview_counts()
         self._remap_scanned_blueprints()
         if self.selected_blueprint:
@@ -965,11 +982,15 @@ class TacticalCommandCenter(ctk.CTk):
         )
         category_text = ", ".join(category_label(name) for name in self.enabled_categories)
 
+        mod_warning = self._armor_mod_warning(bp.path)
+        warning_block = f"\n\n{mod_warning}" if mod_warning else ""
         confirm = messagebox.askyesno(
             "Create a converted copy?",
             f"Create a new copy of '{bp.display_name}' with {count} block(s) converted to {target}?\n\n"
             f"Included: {category_text}\n\n"
-            "The original blueprint is not changed. Undo removes the new copy.",
+            "The original blueprint is not changed. Undo removes the new copy.\n\n"
+            f"{BINARY_CACHE_PLAYER_NOTE}"
+            f"{warning_block}",
         )
         if not confirm:
             return
@@ -1004,10 +1025,22 @@ class TacticalCommandCenter(ctk.CTk):
             # Native SE2 output is JSON, not SE1 XML. Keep the XML/3D source
             # path untouched and show an explicit native-export handoff.
             self.preview_panel.show_native_export(dest_path, scanned, converted)
-        self.toasts.toast(
-            f"Created {dest_path.name} with {converted} block(s) converted.",
-            level="success",
-        )
+        mod_warning = self.converter.last_mod_block_warning
+        spawn_note = mod_warning + "\n\n" + BINARY_CACHE_PLAYER_NOTE if mod_warning else BINARY_CACHE_PLAYER_NOTE
+        messagebox.showwarning("Check this copy before you spawn it", spawn_note)
+        if mod_warning:
+            self.toasts.toast(
+                "Converted copy kept mod or unknown blocks. "
+                "Space Engineers may hide them if the mods are not loaded.",
+                level="warning",
+                duration=9000,
+            )
+        else:
+            self.toasts.toast(
+                f"Created {dest_path.name} with {converted} block(s) converted. "
+                "Delete any old bp.sbcB5 beside it or the game loads the old ship.",
+                level="success",
+            )
         self._pending_select_name = dest_path.name
         self.load_blueprints_async()
 
@@ -1016,6 +1049,8 @@ class TacticalCommandCenter(ctk.CTk):
         self._update_convert_state()
         self.footer.set_status("Error", TacticalTheme.RED_PRIMARY)
         self.toasts.toast(f"Conversion failed: {error_msg}", level="error", duration=5000)
+        if "binary cache" in error_msg.lower():
+            messagebox.showerror("Stale blueprint cache", error_msg)
 
     def vanillafy_blueprint(self):
         if not self.selected_blueprint:
@@ -1197,7 +1232,7 @@ class TacticalCommandCenter(ctk.CTk):
                 icon = f"{target},0"
             else:
                 root = project_root()
-                exe_hits = sorted(root.glob("SE_Tactical_Command*.exe"))
+                exe_hits = sorted(root.glob("Meraby_Block_Exchanger*.exe"))
                 if exe_hits:
                     target = exe_hits[-1]
                     icon = f"{target},0"
@@ -1216,13 +1251,13 @@ class TacticalCommandCenter(ctk.CTk):
             icon_lit = icon.replace("'", "''")
             script = (
                 f"$Desktop = {ps_dir}; "
-                f"$Shortcut = Join-Path $Desktop 'SE Tactical Command.lnk'; "
+                f"$Shortcut = Join-Path $Desktop 'Meraby Block Exchanger.lnk'; "
                 "$Wsh = New-Object -ComObject WScript.Shell; "
                 "$Link = $Wsh.CreateShortcut($Shortcut); "
                 f"$Link.TargetPath = '{target_lit}'; "
                 f"$Link.WorkingDirectory = '{work_lit}'; "
                 f"$Link.IconLocation = '{icon_lit}'; "
-                "$Link.Description = 'Space Engineers Tactical Command'; "
+                "$Link.Description = 'Meraby Block Exchanger - Offline blueprint toolkit'; "
                 "$Link.Save()"
             )
             subprocess.run(
@@ -1483,11 +1518,18 @@ class TacticalCommandCenter(ctk.CTk):
             self.toasts.toast("Select one or more blueprints first (Ctrl+click).", level="warning")
             return
 
+        mod_previews = []
+        for bp in selected_bps:
+            text = self._armor_mod_warning(bp.path)
+            if text:
+                mod_previews.append(f"{bp.display_name}\n{text}")
+        warning_block = ("\n\n" + "\n\n".join(mod_previews)) if mod_previews else ""
         confirm = messagebox.askyesno(
             "Convert the selected ships?",
             f"Create converted copies of {len(selected_bps)} blueprint(s)?\n\n"
             f"Included: {', '.join(category_label(name) for name in self.enabled_categories)}\n\n"
-            "Originals stay untouched.",
+            "Originals stay untouched."
+            f"{warning_block}",
         )
         if not confirm:
             return
@@ -1502,6 +1544,7 @@ class TacticalCommandCenter(ctk.CTk):
             total_converted = 0
             errors = []
             created: List[Path] = []
+            mod_warnings: List[str] = []
 
             for index, bp in enumerate(selected_bps):
                 self._ui(
@@ -1522,16 +1565,36 @@ class TacticalCommandCenter(ctk.CTk):
                     created.append(dest)
                     total_scanned += scanned
                     total_converted += converted
+                    if converter.last_mod_block_warning:
+                        mod_warnings.append(
+                            f"{bp.display_name}\n{converter.last_mod_block_warning}"
+                        )
                 except Exception as exc:
                     errors.append(f"{bp.display_name}: {exc}")
 
+            finished_warnings = list(mod_warnings)
             self._ui(
-                lambda: self._on_batch_complete(total, total_scanned, total_converted, errors, created),
+                lambda: self._on_batch_complete(
+                    total,
+                    total_scanned,
+                    total_converted,
+                    errors,
+                    created,
+                    finished_warnings,
+                ),
             )
 
         threading.Thread(target=batch_task, daemon=True).start()
 
-    def _on_batch_complete(self, count, scanned, converted, errors, created_paths: List[Path]):
+    def _on_batch_complete(
+        self,
+        count,
+        scanned,
+        converted,
+        errors,
+        created_paths: List[Path],
+        mod_warnings: Optional[List[str]] = None,
+    ):
         self.control_panel.progress.stop()
         self._converted_count += converted
         for output in created_paths:
@@ -1540,6 +1603,12 @@ class TacticalCommandCenter(ctk.CTk):
         self.footer.set_converted(self._converted_count)
         self.footer.set_status("Batch complete")
         self._update_convert_state()
+
+        if mod_warnings:
+            messagebox.showwarning(
+                "Mods may hide blocks",
+                "\n\n".join(mod_warnings),
+            )
 
         message = f"Created copies for {count} blueprint(s): {converted} block(s) changed."
         if errors:
@@ -1627,76 +1696,28 @@ class TacticalCommandCenter(ctk.CTk):
     def apply_health_fix(self, fix_id: str):
         if not self.selected_blueprint:
             return
-        bp_file = self.selected_blueprint.path / "bp.sbc"
+        from blueprint_analytics import write_repair_copy
+
+        bp = self.selected_blueprint
         confirm = messagebox.askyesno(
             "Apply suggested fix?",
-            f"Apply this repair to '{self.selected_blueprint.display_name}'?\n\n"
-            "This edits the selected blueprint (not a copy).",
+            f"Create a repaired copy of '{bp.display_name}'?\n\n"
+            "The original blueprint is not changed.",
         )
         if not confirm:
             return
-        path = Path(bp_file)
-        selected_path = self.selected_blueprint.path
-
-        def work() -> None:
-            try:
-                success = self.analytics_engine.apply_fix(path, fix_id)
-            except Exception as exc:
-                message = str(exc)
-                self._ui(lambda: self.toasts.toast(f"Fix '{fix_id}' failed: {message}", level="error"))
-                return
-
-            def done() -> None:
-                if success:
-                    self.toasts.toast(f"Applied fix: {fix_id}", level="success")
-                    current = self.selected_blueprint
-                    if current is not None and current.path == selected_path:
-                        self._refresh_after_inplace_edit(current)
-                else:
-                    self.toasts.toast(f"Fix '{fix_id}' could not be applied.", level="warning")
-
-            self._ui(done)
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _refresh_after_inplace_edit(self, bp: BlueprintInfo) -> None:
-        """Re-read the edited bp.sbc so Analytics / Convert / XML / Subgrids match disk."""
-        path = bp.path
-        display = bp.display_name
-        self._documents.invalidate(path)
-        self._document = None
-        self.preview_panel.invalidate_xml(path / "bp.sbc")
-        generation = self._inspect_token.begin()
-
-        def work() -> None:
-            try:
-                refreshed = self.scanner.refresh_path(path)
-            except Exception as exc:
-                message = str(exc)
-                self._ui(lambda: self.toasts.toast(f"Reload after fix failed: {message}", level="warning"))
-                return
-            self._ui(lambda: self._on_inplace_refreshed(path, display, refreshed, generation))
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _on_inplace_refreshed(self, path, display, refreshed, generation) -> None:
-        if self._closing:
+        try:
+            dest = write_repair_copy(bp.path, fix_id, self.analytics_engine)
+        except Exception as exc:
+            self.toasts.toast(f"Fix '{fix_id}' could not be applied: {exc}", level="warning")
             return
-        selected = self.selected_blueprint.path if self.selected_blueprint else None
-        if not inspect_result_applies(self._inspect_token, generation, selected, path):
-            return
-        if refreshed is not None:
-            self.selected_blueprint = refreshed
-            remapped = self.scanner.remap_cached()
-            self.blueprints = remapped
-            self.blueprint_panel.set_blueprints(remapped)
-            self.blueprint_panel.select_blueprint_by_name(refreshed.display_name or display, notify=False)
-            self.control_panel.update_details(refreshed)
-            self.preview_panel.update_intel(refreshed, self.conversion_mode)
-        if self.selected_blueprint:
-            self._apply_instant_inspect(self.selected_blueprint)
-        if self.preview_panel.current_tab() == "Subgrids":
-            self._inspect_blueprint_async()
+        self._remember_output(dest)
+        self.toasts.toast(
+            f"Created {dest.name}. The original blueprint was not changed.",
+            level="success",
+        )
+        self._pending_select_name = dest.name
+        self.load_blueprints_async()
 
     # ------------------------------------------------------------------
     # Changelog / utilities
@@ -1704,7 +1725,7 @@ class TacticalCommandCenter(ctk.CTk):
 
     def show_changelog_window(self):
         win = ctk.CTkToplevel(self)
-        win.title(f"Changelog - SE Block Exchanger v{__version__}")
+        win.title(f"Changelog - Meraby Block Exchanger v{__version__}")
         win.geometry("980x700")
         win.configure(fg_color=TacticalTheme.BG_DARK)
 
@@ -1736,6 +1757,18 @@ class TacticalCommandCenter(ctk.CTk):
             return notes.read_text(encoding="utf-8")
         except Exception as exc:
             return f"Could not load release notes: {exc}"
+
+    def _armor_mod_warning(self, blueprint_dir: Path) -> str:
+        """Loud mod-block warning for an armor conversion, or empty."""
+        if not any(str(name).lower() == "armor" for name in self.enabled_categories):
+            return ""
+        bp_file = Path(blueprint_dir) / "bp.sbc"
+        if not bp_file.exists():
+            return ""
+        try:
+            return warning_for_blueprint_file(bp_file)
+        except Exception:
+            return ""
 
     def _show_error(self, message: str):
         self.footer.set_status("Error", TacticalTheme.RED_PRIMARY)

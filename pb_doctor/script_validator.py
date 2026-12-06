@@ -18,6 +18,7 @@ from pb_doctor.whitelist_rules import (
     RE_PROGRAM_CTOR,
     RE_MAIN_METHOD,
     RE_SAVE_METHOD,
+    mask_csharp_non_code,
     RE_LOOPS,
     RE_CONDITIONALS,
     RE_METHOD_CALLS,
@@ -107,7 +108,7 @@ class PBScriptValidator:
                     rule_id="CHAR_LIMIT_EXCEEDED",
                     line_number=None,
                     message=f"Script length ({char_count:,} chars) exceeds the in-game PB limit ({MAX_PROGRAM_CHARACTERS:,}).",
-                    suggestion="Minify your code using SEBX Minifier or split logic across multiple Programmable Blocks.",
+                    suggestion="Minify the script or split logic across multiple Programmable Blocks.",
                 )
             )
         elif char_count > RECOMMENDED_SAFE_CHARACTERS:
@@ -121,9 +122,10 @@ class PBScriptValidator:
                 )
             )
 
-        # 2. Brace and Region balance
-        open_braces = code.count("{")
-        close_braces = code.count("}")
+        # 2. Brace and Region balance (ignore comments and string literals)
+        structure = mask_csharp_non_code(code)
+        open_braces = structure.count("{")
+        close_braces = structure.count("}")
         if open_braces != close_braces:
             diagnostics.append(
                 PBDiagnostic(
@@ -135,8 +137,8 @@ class PBScriptValidator:
                 )
             )
 
-        open_regions = len(RE_REGION_OPEN.findall(code))
-        close_regions = len(RE_REGION_CLOSE.findall(code))
+        open_regions = len(RE_REGION_OPEN.findall(structure))
+        close_regions = len(RE_REGION_CLOSE.findall(structure))
         if open_regions != close_regions:
             diagnostics.append(
                 PBDiagnostic(
@@ -148,8 +150,8 @@ class PBScriptValidator:
                 )
             )
 
-        # 3. Forbidden namespaces and patterns per line (precompiled)
-        for idx, line in enumerate(lines, 1):
+        # 3. Forbidden namespaces and patterns on code only (not comments/strings)
+        for idx, line in enumerate(structure.splitlines(), 1):
             for regex, ns in COMPILED_FORBIDDEN_NAMESPACES:
                 if regex.search(line):
                     diagnostics.append(
@@ -174,10 +176,10 @@ class PBScriptValidator:
                         )
                     )
 
-        # 4. Entry point detection
-        has_program = bool(RE_PROGRAM_CTOR.search(code))
-        has_main = bool(RE_MAIN_METHOD.search(code))
-        has_save = bool(RE_SAVE_METHOD.search(code))
+        # 4. Entry point detection (ignore comments and string literals)
+        has_program = bool(RE_PROGRAM_CTOR.search(structure))
+        has_main = bool(RE_MAIN_METHOD.search(structure))
+        has_save = bool(RE_SAVE_METHOD.search(structure))
 
         if not has_main:
             diagnostics.append(
@@ -190,8 +192,8 @@ class PBScriptValidator:
                 )
             )
 
-        # 5. Static instruction complexity estimation
-        estimated_instructions = cls._estimate_instructions(code)
+        # 5. Static instruction complexity estimation (code only)
+        estimated_instructions = cls._estimate_instructions(structure)
         if estimated_instructions > ESTIMATED_INSTRUCTION_LIMIT:
             diagnostics.append(
                 PBDiagnostic(

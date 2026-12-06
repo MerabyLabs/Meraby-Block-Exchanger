@@ -8,21 +8,79 @@ from __future__ import annotations
 import shutil
 import hashlib
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import safe_xml
+from blueprint_mod_warning import armor_category_enabled, warning_for_blueprint_file
 from mappings import MappingRegistry
-from se_armor_replacer import ArmorBlockReplacer
+from se_armor_replacer import ArmorBlockReplacer, BinaryCacheError, remove_blueprint_binary_cache
+
+_SHIP_BLUEPRINT_TYPE = "MyObjectBuilder_ShipBlueprintDefinition"
+
+
+def stage_blueprint_for_spawn(source: Path, dest: Path) -> Tuple[Path, str, bool]:
+    """Copy a blueprint folder for spawn and delete ``bp.sbcB5``.
+
+    Does not rewrite block subtypes, ModItem, WorkshopId, or DLC entries.
+    Returns ``(dest, mod_warning, binary_cache_removed)``. A locked cache
+    raises ``BinaryCacheError`` and the destination folder is removed.
+    """
+    source = Path(source)
+    dest = Path(dest)
+    if source.is_file():
+        if source.name.lower() != "bp.sbc":
+            raise ValueError(f"Stage a blueprint folder or bp.sbc, not {source.name}")
+        source_dir = source.parent
+    else:
+        source_dir = source
+    bp_file = source_dir / "bp.sbc"
+    if not bp_file.is_file():
+        raise FileNotFoundError(f"No bp.sbc found in: {source_dir}")
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(source_dir, dest)
+    removed = False
+    binary_bp_file = dest / "bp.sbcB5"
+    if binary_bp_file.exists():
+        try:
+            remove_blueprint_binary_cache(binary_bp_file)
+        except BinaryCacheError:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
+        removed = True
+    return dest, warning_for_blueprint_file(dest / "bp.sbc"), removed
+
+
+def copy_blueprint_folder(source_dir: Path, dest_dir: Path, identity: Optional[str] = None) -> Path:
+    """Copy a blueprint folder, drop ``bp.sbcB5``, and sync ship identity.
+
+    The original folder is not modified. A locked cache raises
+    ``BinaryCacheError`` and the destination is removed.
+    """
+    source_dir = Path(source_dir)
+    dest_dir = Path(dest_dir)
+    bp_file = source_dir / "bp.sbc"
+    if not bp_file.is_file():
+        raise FileNotFoundError(f"No bp.sbc found in: {source_dir}")
+    if dest_dir.exists():
+        shutil.rmtree(dest_dir)
+    shutil.copytree(source_dir, dest_dir)
+    binary_bp_file = dest_dir / "bp.sbcB5"
+    if binary_bp_file.exists():
+        try:
+            remove_blueprint_binary_cache(binary_bp_file)
+        except BinaryCacheError:
+            shutil.rmtree(dest_dir, ignore_errors=True)
+            raise
+    out_file = dest_dir / "bp.sbc"
+    _sync_ship_blueprint_identity(out_file, identity or dest_dir.name)
+    return out_file
 
 
 def _iter_cube_blocks(root):
-    blocks = []
-    for cube_blocks in root.findall(".//CubeBlocks"):
-        blocks.extend(list(cube_blocks))
-    if blocks:
-        return blocks
-    return root.findall(".//MyObjectBuilder_CubeBlock")
+    return list(safe_xml.iter_cube_blocks(root))
 
 
 def _apply_subtype_text(block, target: str) -> None:
@@ -32,6 +90,55 @@ def _apply_subtype_text(block, target: str) -> None:
         subtype_name.text = target
     if subtype_id is not None:
         subtype_id.text = target
+
+
+def _scale_subtype_prefix(current_val: str, source_prefix: str, dest_prefix: str) -> Optional[str]:
+    """Swap a leading Large/Small grid prefix only.
+
+    A mid-string Large↔Small replace turns LargeBlockLargeThrust into
+    SmallBlockSmallThrust. Lg↔Sm inside a name is the same class of miss.
+    """
+    if current_val.startswith(source_prefix):
+        return dest_prefix + current_val[len(source_prefix):]
+    lowered = source_prefix.lower()
+    if current_val.startswith(lowered):
+        return dest_prefix.lower() + current_val[len(lowered):]
+    return None
+
+
+def _sync_ship_blueprint_identity(bp_file: Path, identity: str) -> None:
+    """Set ShipBlueprint Id Subtype and DisplayName to the new folder name.
+
+    Mirrors projector splits: Id carries Type plus Subtype, and DisplayName
+    matches the blueprint the game lists. SubtypeId is updated only when the
+    copied blueprint already has that child.
+    """
+    tree = safe_xml.parse(bp_file)
+    root = tree.getroot()
+    ships = root.findall(".//ShipBlueprint")
+    if not ships:
+        return
+    for ship in ships:
+        id_elem = ship.find("Id")
+        if id_elem is None:
+            id_elem = ET.Element("Id")
+            ship.insert(0, id_elem)
+        if not (id_elem.get("Type") or "").strip():
+            id_elem.set("Type", _SHIP_BLUEPRINT_TYPE)
+        id_elem.set("Subtype", identity)
+        subtype_id = id_elem.find("SubtypeId")
+        if subtype_id is not None:
+            subtype_id.text = identity
+        direct_subtype = ship.find("SubtypeId")
+        if direct_subtype is not None:
+            direct_subtype.text = identity
+        display = ship.find("DisplayName")
+        if display is None:
+            display = ET.Element("DisplayName")
+            id_index = list(ship).index(id_elem)
+            ship.insert(id_index + 1, display)
+        display.text = identity
+    safe_xml.safe_write(tree, bp_file)
 
 
 class BlueprintConverter:
@@ -65,6 +172,9 @@ class BlueprintConverter:
         self.prefix = self._select_prefix()
         self._history: List[Path] = []
         self._owned_outputs: Dict[Path, str] = {}
+        self.last_skipped_pairs: List[str] = []
+        self.last_mod_block_warning = ""
+        self.removed_binary_cache = False
 
     def _select_prefix(self) -> str:
         normalized = [name.lower() for name in self.enabled_categories]
@@ -116,8 +226,11 @@ class BlueprintConverter:
         with tempfile.TemporaryDirectory(prefix="sebx-stage-", dir=source.parent.parent,
                                          ignore_cleanup_errors=True) as temporary:
             stage = Path(temporary) / "blueprint"
-            bp_file = self._copy_blueprint_folder(source, stage)
+            bp_file = self._copy_blueprint_folder(source, stage, destination.name)
             result = transform(bp_file)
+            # A transform may rewrite bp.sbc from a tree parsed off the source;
+            # sync the ship name to the new folder after it.
+            _sync_ship_blueprint_identity(bp_file, destination.name)
             fingerprint = self._output_fingerprint(stage.resolve())
             if destination.exists():
                 raise FileExistsError(f"Converted copy already exists: {destination}")
@@ -126,16 +239,19 @@ class BlueprintConverter:
         self._history.append(destination)
         return result
 
-    def _copy_blueprint_folder(self, source_path: Path, dest_path: Path) -> Path:
+    def _copy_blueprint_folder(self, source_path: Path, dest_path: Path, identity: Optional[str] = None) -> Path:
         if dest_path.exists():
             raise FileExistsError(f"Converted copy already exists: {dest_path}")
         self.log(f"Copying blueprint folder: {source_path.name} -> {dest_path.name}")
-        shutil.copytree(source_path, dest_path)
-        binary_bp_file = dest_path / "bp.sbcB5"
-        if binary_bp_file.exists():
-            self.log(f"Removing binary blueprint cache: {binary_bp_file}")
-            binary_bp_file.unlink()
-        return dest_path / "bp.sbc"
+        # Drop bp.sbcB5 before any subtype rewrite. A lock raises BinaryCacheError
+        # and the new folder is removed, so the game never sees a converted name
+        # paired with the stale binary cache.
+        had_cache = (source_path / "bp.sbcB5").exists()
+        bp_file = copy_blueprint_folder(source_path, dest_path, identity)
+        if had_cache:
+            self.log(f"Removing binary blueprint cache: {dest_path / 'bp.sbcB5'}")
+            self.removed_binary_cache = True
+        return bp_file
 
     def _rewrite_with_mapping(self, bp_file: Path, mapping: Dict[str, str]) -> Tuple[int, int]:
         replacer = ArmorBlockReplacer(include_profiles=False)
@@ -148,13 +264,30 @@ class BlueprintConverter:
 
     def _create_mapped_copy(self, source_path: Path, prefix: str, mapping: Dict[str, str]) -> Tuple[Path, int, int]:
         source_path = self._require_blueprint_dir(source_path)
-        # Validate before creating any output directory.
+        bp_file = source_path / "bp.sbc"
+        # Tool tables (Survival Sanity, Upgrade to Prototech, Vanillafy) hold
+        # candidates. Apply the pairs the catalog accepts; a block whose
+        # counterpart has another footprint or type stays as it is and is
+        # reported. With nothing safe to apply, fail before writing anything.
+        from se_assets.compatibility import conversion_catalog, validate_mapping
+        safe, skipped = validate_mapping(mapping, conversion_catalog())
+        full = ArmorBlockReplacer(include_profiles=False)
+        full.mapping = dict(mapping)
+        try:
+            full.process_blueprint(str(bp_file), dry_run=True)
+            unsafe_hits: List[str] = []
+        except ValueError as exc:
+            unsafe_hits = [str(exc)]
         validator = ArmorBlockReplacer(include_profiles=False)
-        validator.mapping = dict(mapping)
-        validator.process_blueprint(str(source_path / "bp.sbc"), dry_run=True)
+        validator.mapping = dict(safe)
+        validator.process_blueprint(str(bp_file), dry_run=True)
+        if unsafe_hits and not validator.change_log:
+            raise ValueError(unsafe_hits[0])
+        self.last_skipped_pairs = [f"{i.source} -> {i.target}: {i.reason}" for i in skipped
+                                   if unsafe_hits and i.source in unsafe_hits[0]]
         destination = source_path.parent / f"{prefix}{source_path.name}"
         scanned, converted = self._publish_copy(source_path, destination,
-            lambda path: self._rewrite_with_mapping(path, mapping))
+            lambda path: self._rewrite_with_mapping(path, safe))
         return destination, scanned, converted
 
     def create_converted_blueprint(
@@ -177,6 +310,8 @@ class BlueprintConverter:
         else:
             dest_path = self.get_destination_path(source_path)
 
+        self.last_mod_block_warning = ""
+        self.removed_binary_cache = False
         blocks_scanned, replacements = self._publish_copy(source_path, dest_path,
             lambda path: self.replacer.process_blueprint(
             str(path),
@@ -184,6 +319,8 @@ class BlueprintConverter:
             custom_mapping=custom_mapping,
             selected_subtypes=selected_subtypes,
         ))
+        if armor_category_enabled(self.replacer.enabled_categories):
+            self.last_mod_block_warning = self.replacer.mod_block_warning
         self.log(f"Conversion complete ({replacements} replacement(s))")
         return dest_path, blocks_scanned, replacements
 

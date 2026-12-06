@@ -16,6 +16,7 @@ RUNTIME_DIRS = ("mappings", "pb_doctor", "subgrid_engine", "workshop_sync", "ui"
 RUNTIME_FILES = (
     "main.py", "gui_standalone.py", "se_armor_replacer.py", "blueprint_converter.py",
     "blueprint_scanner.py", "blueprint_analytics.py", "blueprint_document.py", "blueprint_edit.py",
+    "blueprint_mod_warning.py",
     "mapping_profiles.py", "app_settings.py", "update_checker.py", "safe_xml.py", "engine_compat.py",
     "resource_paths.py", "runtime_selftest.py", "version.py", "requirements.txt", "launch.bat",
     "SE Tactical Command.bat", "Create Desktop Shortcut.bat", "create_desktop_shortcut.ps1",
