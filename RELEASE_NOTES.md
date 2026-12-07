@@ -10,7 +10,9 @@ Portable build: `Meraby_Block_Exchanger_v{semver}.exe`, with `Meraby_Block_Excha
 
 Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block_exchanger` when AppData is not set). The `.sebx-profile` extension is also unchanged. Existing installs keep their settings and profiles.
 
-## v4.0.0 (2026-12-07)
+## v4.0.1 (2026-12-07)
+
+First public build of the v4 line. Same as v4.0.0, which was tagged but never published: its release build stopped at the frozen self-test because GitHub's Windows build machine has no OpenGL 3.3 driver. The self-test now checks the packaged shaders on such machines, and every pull request builds the exe and runs that self-test.
 
 v4 replaces the v3 conversion engine. Every swap is now checked against the Space Engineers 1 block catalog before it is written, so a conversion can no longer write a block the game drops or one that overlaps its neighbours. It keeps all of 3.2.2 and 3.2.3 (Meraby branding, block identity, locked `bp.sbcB5` failing closed, honest SE2 export labels) and the 3.2.x GUI fixes.
 
