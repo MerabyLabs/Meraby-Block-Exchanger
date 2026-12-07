@@ -739,7 +739,7 @@ class TacticalCommandCenter(ctk.CTk):
         self.blueprints = []
         self.header.set_blueprint_count(0)
         self.footer.set_status("Space Engineers folder not found")
-        self.blueprint_panel.set_blueprints([])
+        self.blueprint_panel.set_blueprints([], empty_reason="missing")
         self.toasts.toast("No blueprint folder found. Use Open folder or drop a blueprint folder here.",
                           level="warning")
 

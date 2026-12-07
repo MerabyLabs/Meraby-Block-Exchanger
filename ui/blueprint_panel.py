@@ -2,7 +2,7 @@
 
 import customtkinter as ctk
 from typing import List, Optional, Callable, Sequence
-from ui.labels import label_wraplength
+from ui.labels import label_wraplength, library_empty_copy
 from ui.theme import TacticalTheme
 from ui.widgets.blueprint_card import BlueprintCard
 
@@ -70,6 +70,7 @@ class BlueprintPanel(ctk.CTkFrame):
         self._blueprints = []
         self._selected_indices: set = set()
         self._recent_lookup = {}
+        self._empty_reason = "empty"
 
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=14, pady=(14, 6))
@@ -156,8 +157,9 @@ class BlueprintPanel(ctk.CTkFrame):
         )
         self._scroll_frame.pack(fill="both", expand=True, padx=10, pady=(0, 12))
 
-    def set_blueprints(self, blueprints):
-        """Populate the card list with blueprint data."""
+    def set_blueprints(self, blueprints, *, empty_reason: str = "empty"):
+        """Populate the card list. empty_reason is "empty" or "missing" (no folder)."""
+        self._empty_reason = empty_reason if empty_reason in {"empty", "missing"} else "empty"
         if (
             self._cards
             and len(self._cards) == len(blueprints)
@@ -178,23 +180,40 @@ class BlueprintPanel(ctk.CTkFrame):
         self._cards.clear()
 
         if not blueprints:
+            searching = bool(self.search_var.get().strip()) and bool(self._blueprints)
+            title, body = library_empty_copy("search" if searching else self._empty_reason)
             empty = ctk.CTkFrame(self._scroll_frame, fg_color="transparent")
             empty.pack(fill="x", padx=8, pady=28)
             ctk.CTkLabel(
                 empty,
-                text="No blueprints here",
+                text=title,
                 font=TacticalTheme.FONT_LARGE,
                 text_color=TacticalTheme.TEXT_WHITE,
+                wraplength=260,
+                justify="center",
             ).pack(pady=(0, 6))
             ctk.CTkLabel(
                 empty,
-                text="Open your Space Engineers Blueprints folder\nto convert ships without touching XML.",
-                wraplength=210,
+                text=body,
+                wraplength=260,
                 font=TacticalTheme.FONT_SMALL,
                 text_color=TacticalTheme.TEXT_GRAY,
                 justify="center",
             ).pack(pady=(0, 12))
-            if self._on_browse:
+            if searching:
+                ctk.CTkButton(
+                    empty,
+                    text="Clear search",
+                    font=TacticalTheme.FONT_SMALL,
+                    fg_color=TacticalTheme.CYAN_PRIMARY,
+                    text_color=TacticalTheme.BG_DARK,
+                    hover_color=TacticalTheme.CYAN_DIM,
+                    width=140,
+                    height=32,
+                    corner_radius=8,
+                    command=lambda: self.search_var.set(""),
+                ).pack()
+            elif self._on_browse:
                 ctk.CTkButton(
                     empty,
                     text="Open folder",
