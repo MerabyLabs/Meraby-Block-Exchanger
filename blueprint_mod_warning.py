@@ -24,6 +24,7 @@ from mappings.prototech import PROTOTECH_TO_VANILLA_PAIRS, VANILLA_TO_PROTOTECH_
 from mappings.thrusters import THRUSTER_PAIRS
 from mappings.weapons import WEAPON_PAIRS
 from resource_paths import resource_path
+from se_assets.compatibility import catalog_payload, on_catalog_reset
 
 MOD_BLOCK_WARNING_HEADLINE = "WARNING: MOD OR UNKNOWN BLOCKS"
 MOD_BLOCK_WARNING_DETAIL = (
@@ -169,13 +170,11 @@ def known_vanilla_subtypes() -> frozenset:
             known.update(str(key) for key in blocks.keys())
 
     # Every block the SE1 catalog defines (base game and DLC) is a game block.
-    try:
-        from se_assets.compatibility import catalog_payload
-
-        known.update(str(d["subtype_id"]) for d in catalog_payload().get("definitions", []) if d.get("subtype_id"))
-    except (OSError, ValueError, KeyError):
-        pass
+    known.update(str(d["subtype_id"]) for d in catalog_payload().get("definitions", []) if d.get("subtype_id"))
     return frozenset(known)
+
+
+on_catalog_reset(known_vanilla_subtypes.cache_clear)
 
 
 def mod_style_author_prefix(subtype: str) -> bool:

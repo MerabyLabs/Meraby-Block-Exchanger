@@ -44,10 +44,18 @@ def variant_groups() -> Dict[str, Tuple[str, ...]]:
     return {name: tuple(members) for name, members in catalog_payload().get("variant_groups", {}).items()}
 
 
+_RESET_HOOKS: list = []
+
+
+def on_catalog_reset(hook) -> None:
+    """Run ``hook`` whenever the block data changes (other modules' caches built from it)."""
+    _RESET_HOOKS.append(hook)
+
+
 def reset_catalog_caches() -> None:
-    from blueprint_mod_warning import known_vanilla_subtypes
     catalog_payload.cache_clear()
-    known_vanilla_subtypes.cache_clear()
+    for hook in _RESET_HOOKS:
+        hook()
     baseline_catalog.cache_clear()
     variant_groups.cache_clear()
 
