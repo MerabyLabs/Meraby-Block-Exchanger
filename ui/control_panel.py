@@ -427,8 +427,9 @@ class ControlPanel(ctk.CTkFrame):
         wrap = label_wraplength(width, scaling, 110) * scaling
         try:
             text_label.configure(wraplength=int(wrap), justify="left")
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001
+            # A CustomTkinter release without this inner label keeps one-line text.
+            return
 
     def _set_cta(self, *, state: str, text: str, count: int) -> None:
         """Set the Convert button, falling back to shorter text when it would be cut off."""
