@@ -97,7 +97,9 @@ class SceneGraphTests(unittest.TestCase):
         scene = extract_scene_from_root(ET.fromstring(xml))
         self.assertEqual(len(scene.blocks), 1)
         pos = transform_point(scene.blocks[0].world_matrix, (0, 0, 0))
-        self.assertAlmostEqual(pos[0], 100.25, places=5)
+        # The main grid is drawn in its own frame (its stored world position is
+        # factored out so far-away ships keep float32 precision on the GPU).
+        self.assertAlmostEqual(pos[0], 0.25, places=5)
 
     def test_sibling_grids_all_appear_in_scene(self):
         xml = """<?xml version="1.0"?>

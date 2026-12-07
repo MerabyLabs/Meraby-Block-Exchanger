@@ -122,6 +122,7 @@ def extract_scene_from_root(
     non_children = [g for g in parsed if g["entity_id"] not in child_ids] or parsed
     main = max(non_children, key=lambda g: (len(g["blocks"]), -parsed.index(g)))
     world, parent_of = _assemble_grid_worlds(parsed, main["entity_id"], children, parent_of)
+    world = _relative_to_main(world, main["entity_id"])
 
     instances: List[BlockInstance] = []
     poses: List[GridPose] = []
@@ -173,6 +174,29 @@ def extract_scene_from_root(
         total_blocks=len(instances),
         parent_of=parent_of,
     )
+
+
+def _relative_to_main(world: Dict[str, list], main_id: str) -> Dict[str, list]:
+    """Express every grid pose in the main grid's frame.
+
+    Blueprints keep the world position where the ship was saved, often
+    100,000 km out (1e8 m). Float32 GPU positions there are about 8-16 m
+    apart, so 2.5 m blocks snap into separate slices. Rebasing in float64
+    keeps the main grid at the origin and subgrids at their real offsets.
+    """
+    main_world = world.get(main_id)
+    if main_world is None or _is_identity_mat4(main_world):
+        return world
+    import numpy as np
+
+    inverse = np.linalg.inv(np.asarray(main_world, dtype=np.float64))
+    rebased: Dict[str, list] = {}
+    for gid, matrix in world.items():
+        if gid == main_id:
+            rebased[gid] = identity_mat4()
+        else:
+            rebased[gid] = (inverse @ np.asarray(matrix, dtype=np.float64)).tolist()
+    return rebased
 
 
 def voxels_from_scene(scene: PreviewScene) -> List[dict]:

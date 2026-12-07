@@ -2,6 +2,7 @@
 
 import customtkinter as ctk
 from typing import List, Optional, Callable, Sequence
+from ui.labels import label_wraplength
 from ui.theme import TacticalTheme
 from ui.widgets.blueprint_card import BlueprintCard
 
@@ -79,14 +80,26 @@ class BlueprintPanel(ctk.CTkFrame):
             font=TacticalTheme.FONT_LARGE,
             text_color=TacticalTheme.TEXT_WHITE,
         ).pack(anchor="w")
-        ctk.CTkLabel(
+        subtitle = ctk.CTkLabel(
             header,
             text="Select a ship to preview what will change",
             wraplength=235,
             justify="left",
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_GRAY,
-        ).pack(anchor="w", pady=(2, 0))
+        )
+        subtitle.pack(anchor="w", pady=(2, 0))
+
+        def _rewrap(event, label=subtitle):
+            width = self.winfo_width()
+            if width <= 1:
+                return
+            scaling = ctk.ScalingTracker.get_widget_scaling(self)
+            wrap = label_wraplength(width, scaling, 40)
+            if label.cget("wraplength") != wrap:
+                label.configure(wraplength=wrap)
+
+        self.bind("<Configure>", _rewrap, add="+")
 
         recent_row = ctk.CTkFrame(self, fg_color="transparent")
         recent_row.pack(fill="x", padx=14, pady=(4, 6))

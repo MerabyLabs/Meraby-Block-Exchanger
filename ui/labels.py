@@ -124,6 +124,43 @@ def convert_button_text(
     return f"Convert {count} matching {block_word}"
 
 
+def convert_button_variants(full_text: str, count: int) -> list[str]:
+    """The CTA text from longest to shortest, so a narrow sidebar never clips it."""
+    variants = [full_text]
+    if count > 0 and full_text.startswith("Convert "):
+        block_word = "block" if count == 1 else "blocks"
+        variants += [f"Convert {count} {block_word}", f"Convert {count}"]
+    elif full_text == "Nothing to convert with current settings":
+        variants.append("Nothing to convert")
+    elif full_text == "Select a blueprint to convert":
+        variants.append("Select a blueprint")
+    elif full_text == "Updating conversion counts…":
+        variants.append("Updating…")
+    out: list[str] = []
+    for text in variants:
+        if text not in out:
+            out.append(text)
+    return out
+
+
+def fit_text(variants: list[str], measure, available: float) -> str:
+    """First variant whose measured width fits, else the shortest one."""
+    for text in variants:
+        if measure(text) <= available:
+            return text
+    return variants[-1]
+
+
+def label_wraplength(panel_width_px: int, scaling: float, inset: int) -> int:
+    """Unscaled wraplength for a label inside a panel of the given real width.
+
+    CustomTkinter multiplies wraplength by the widget scaling (Windows display
+    scaling), so the real pixel width is divided by it first.
+    """
+    scaling = scaling if scaling and scaling > 0 else 1.0
+    return max(120, int(panel_width_px / scaling) - inset)
+
+
 def mode_label(reverse: bool) -> str:
     return "Heavy → Light" if reverse else "Light → Heavy"
 

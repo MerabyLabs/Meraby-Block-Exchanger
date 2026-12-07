@@ -64,7 +64,8 @@ def format_preview_count_caption(
     if simplified and total_n > shown_n:
         return f"3D {shown_n:,} of {total_n:,} — simplified"
     if total_n > shown_n:
-        return f"{shown_n:,} of {total_n:,} blocks  ·  3D preview"
+        # Blocks fully enclosed by others cannot be seen, so they are not drawn.
+        return f"{shown_n:,} of {total_n:,} blocks drawn  ·  {total_n - shown_n:,} hidden inside the hull"
     return f"{shown_n:,} blocks  ·  3D preview"
 
 

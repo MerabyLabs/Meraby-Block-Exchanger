@@ -2,7 +2,7 @@
 
 import customtkinter as ctk
 
-from ui.labels import card_status_label, convertible_total
+from ui.labels import card_status_label, convertible_total, label_wraplength
 from ui.theme import TacticalTheme
 
 
@@ -39,7 +39,7 @@ class BlueprintCard(ctk.CTkFrame):
             border_width=1,
             border_color=badge_color,
         )
-        thumbnail.grid(row=0, column=0, rowspan=3, padx=(10, 8), pady=10, sticky="n")
+        thumbnail.grid(row=0, column=0, rowspan=4, padx=(10, 8), pady=10, sticky="n")
         ctk.CTkLabel(
             thumbnail,
             text=grid_letter,
@@ -65,8 +65,10 @@ class BlueprintCard(ctk.CTkFrame):
             font=TacticalTheme.FONT_NORMAL,
             text_color=TacticalTheme.TEXT_WHITE,
             anchor="w",
+            justify="left",
         )
-        self._name_label.grid(row=0, column=2, sticky="ew", padx=(0, 10), pady=(10, 0))
+        # The name gets its own row so long ship names wrap instead of clipping.
+        self._name_label.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(0, 10), pady=(4, 0))
 
         stats_text = (
             f"{bp_info.block_count} blocks  ·  "
@@ -78,8 +80,9 @@ class BlueprintCard(ctk.CTkFrame):
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_GRAY,
             anchor="w",
+            justify="left",
         )
-        self._stats_label.grid(row=1, column=1, columnspan=2, sticky="ew", padx=(0, 10), pady=(2, 0))
+        self._stats_label.grid(row=2, column=1, columnspan=2, sticky="ew", padx=(0, 10), pady=(2, 0))
 
         ready = convertible_total(bp_info)
         status_text = card_status_label(ready, scanned=True)
@@ -91,14 +94,27 @@ class BlueprintCard(ctk.CTkFrame):
             text_color=status_color,
             anchor="w",
         )
-        self._status_label.grid(row=2, column=1, columnspan=2, sticky="w", padx=(0, 10), pady=(0, 10))
+        self._status_label.grid(row=3, column=1, columnspan=2, sticky="w", padx=(0, 10), pady=(0, 10))
 
         for widget in [self, thumbnail, badge, self._name_label, self._stats_label, self._status_label]:
             widget.bind("<Button-1>", self._on_click)
             widget.bind("<Control-Button-1>", self._on_ctrl_click)
 
+        self.bind("<Configure>", self._on_resize, add="+")
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
+
+    def _on_resize(self, event) -> None:
+        # CTkFrame forwards <Configure> from its inner canvas, so read our own width.
+        width = self.winfo_width()
+        if width <= 1:
+            return
+        scaling = ctk.ScalingTracker.get_widget_scaling(self)
+        # Thumbnail (44) plus paddings; CTk scales wraplength itself.
+        wrap = label_wraplength(width, scaling, 70)
+        for label in (self._name_label, self._stats_label):
+            if label.cget("wraplength") != wrap:
+                label.configure(wraplength=wrap)
 
     def _on_click(self, event):
         if self._on_select:

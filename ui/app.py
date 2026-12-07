@@ -79,7 +79,8 @@ class TacticalCommandCenter(ctk.CTk):
         self.title("Meraby Block Exchanger")
         self.geometry("1360x900")
         self.configure(fg_color=TacticalTheme.BG_DARK)
-        self.minsize(1080, 700)
+        # Fits a 1456px-wide screen even at 150% Windows scaling.
+        self.minsize(900, 620)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._set_icon()
 
@@ -215,11 +216,23 @@ class TacticalCommandCenter(ctk.CTk):
 
         content = ctk.CTkFrame(self, fg_color="transparent")
         content.pack(fill="both", expand=True, padx=10, pady=0)
-        content.columnconfigure(0, weight=0, minsize=300)
-        content.columnconfigure(1, weight=1, minsize=420)
+        # The sidebar grows with the window (1 part sidebar to 3 parts preview)
+        # so its text is not cut off on scaled Windows displays.
+        content.columnconfigure(0, weight=1, minsize=340)
+        content.columnconfigure(1, weight=3, minsize=420)
         content.rowconfigure(0, weight=1)
 
-        self.sidebar_tabs = ctk.CTkTabview(content, width=300)
+        self.sidebar_tabs = ctk.CTkTabview(
+            content,
+            width=340,
+            fg_color=TacticalTheme.BG_DARK,
+            segmented_button_fg_color=TacticalTheme.BG_MEDIUM,
+            segmented_button_selected_color=TacticalTheme.TAB_SELECTED,
+            segmented_button_selected_hover_color=TacticalTheme.TAB_SELECTED_HOVER,
+            segmented_button_unselected_color=TacticalTheme.BG_MEDIUM,
+            segmented_button_unselected_hover_color=TacticalTheme.BG_GLASS,
+            text_color=TacticalTheme.TEXT_WHITE,
+        )
         self.sidebar_tabs.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
         self.sidebar_tabs.grid_propagate(False)
         library_tab = self.sidebar_tabs.add("Blueprints")
