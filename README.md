@@ -2,7 +2,7 @@
 
 ## Offline blueprint toolkit
 
-**Version 4.0.0 (release candidate, not yet published) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. A paid commercial license is not currently for sale.**
+**Version 4.0.0 (released 2026-12-07) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. A paid commercial license is not currently for sale.**
 
 [![CI](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml)
 [![Release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml)
@@ -34,9 +34,9 @@ Full terms: see [LICENSE](LICENSE). For commercial licensing inquiries email leg
 
 ## Download
 
-Builds are published only at <https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases>. The current published build is v3.2.3; 4.0.0 is not published until its [acceptance manifest](release_acceptance.json) passes.
+Builds are published only at <https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases>. The current build is **v4.0.0**. What was verified before release is recorded in the [acceptance manifest](release_acceptance.json); native Space Engineers 2 export is experimental.
 
-A 4.0.0 release ships:
+Each release ships:
 
 - `Meraby_Block_Exchanger_v<version>.exe` — Windows portable app (no installer)
 - `Meraby_Block_Exchanger_v<version>_Portable.zip` — the same app with a file-hash manifest
@@ -55,6 +55,15 @@ Do not trust copies obtained from any other source. See [INSTALL](INSTALL.md) fo
 - Built-in categories after that check (SE1 1.211 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 178 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
 - **Convert** writes a new folder next to the original and refuses to replace a folder that already exists. **Undo last copy** removes that copy only if you have not changed it since.
 - After converting, MBX lists blocks it left alone: mod or unknown blocks the game may hide without their mods, and tool pairs skipped because the counterpart has another footprint.
+
+### New in 4.0.0
+
+- Every swap is checked against the real SE1 1.211 block catalog, so a conversion can no longer write a block the game deletes or one that overlaps its neighbours.
+- **Tools → Make DLC-free copy** swaps 178 DLC blocks for same-size base-game versions in one click and lists anything that still needs a DLC.
+- Costs come from the game's own recipes, scaled by your world's assembler efficiency; **Server limits** flags a ship over your server's PCU or block limit.
+- A 3D view with rotor and piston subgrids, and a left panel that fits at 125% and 150% Windows display scaling.
+- **Tools → Refresh block data from game** re-reads your install after a game update.
+- Space Engineers 2: experimental native export for single armor grids; whole ships go through Keen's Grid Exporter.
 
 ### Center tabs
 

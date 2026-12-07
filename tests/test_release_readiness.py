@@ -164,3 +164,14 @@ def test_release_gate_fails_closed_for_missing_evidence():
     data["checks"]["se2_single_grid_open_save_reopen"]["evidence"] = []
     assert validate_gate(data)
     assert validate_gate({})
+
+
+def test_release_gate_accepts_se2_only_when_labelled_experimental():
+    data = {"version": __version__, "status": "APPROVED", "blockers": [],
+            "checks": {name: {"status": "PASS", "evidence": ["test evidence"]} for name in REQUIRED}}
+    data["checks"]["se2_subgrid_diagnostics"] = {"status": "EXPERIMENTAL", "evidence": ["labelled in app"]}
+    assert validate_gate(data)
+    data["se2_native"] = "experimental"
+    assert not validate_gate(data)
+    data["checks"]["catalog_validation"] = {"status": "EXPERIMENTAL", "evidence": ["no"]}
+    assert validate_gate(data)

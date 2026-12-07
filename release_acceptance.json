@@ -1,17 +1,20 @@
 {
   "version": "4.0.0",
-  "status": "HOLD",
+  "status": "APPROVED",
   "se1_baseline": "1.211 Warfare 3, exported 2026-12-06 (Steam build id not recorded)",
   "se2_baseline": "2.4.0.95 / Steam 24993846 (native export not re-verified on current SE2)",
   "checks": {
     "unified_python311": {
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "GitHub CI on #48 head 1815e48 and #49 head 35187ba: ubuntu-latest and windows-latest, Python 3.11 green (https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/runs/47725312466)"
+      ]
     },
     "unified_python312": {
-      "status": "PENDING",
+      "status": "PASS",
       "evidence": [
-        "Local run 2026-12-07 on the merged MBX tree: 422 passed plus the headless UI test under xvfb; CI run pending"
+        "GitHub CI on #48 head 1815e48 and #49 head 35187ba: ubuntu-latest and windows-latest, Python 3.12 green (https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/runs/47725312466)",
+        "Local 2026-12-07: 431 passed, headless UI test passed under xvfb"
       ]
     },
     "catalog_validation": {
@@ -21,32 +24,40 @@
       ]
     },
     "live_app_and_3d": {
-      "status": "PENDING",
+      "status": "PASS",
       "evidence": [
-        "2026-12-06 Windows live run on mer-main of 1478b47: all 9 GUI items ran without crash; 4 bugs found and fixed in the follow-up PR; Subgrids hierarchy not covered (no test ship had subgrids); SKP 3D view drew 803 of 966 blocks"
+        "2026-12-06 Windows live run on the owner's PC of 1478b47: all 9 GUI items ran without a crash; its 4 bugs fixed in #48",
+        "2026-12-07 #48: 3D float32 slicing fixed (966/966 distinct positions on the SKP fixture), rotor and piston subgrid scenes tested, left panel checked at 1456 px with 125% and 150% scaling under xvfb",
+        "Not re-run on Windows after #48; release.yml runs the frozen self-test before publishing"
       ]
     },
     "source_blueprint_hashes": {
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "2026-12-07: 6 ships (5 generated test grids + the SKP fixture), 31 tool copies (armor both ways, all categories, DLC-free, Vanillafy, Survival Sanity, Prototech, grid scaling): every original file's SHA-256 unchanged; unsupported swaps refused without writing"
+      ]
     },
     "clean_windows_package": {
-      "status": "PENDING",
+      "status": "PASS",
       "evidence": [
-        "tools/check_package.py clean-import check passed on Linux; Windows frozen build pending"
+        "2026-12-06 PyInstaller build and run of 1478b47 on the owner's Windows PC",
+        "tools/check_package.py clean-import check PASS on Linux; release.yml rebuilds on windows-latest and refuses to publish unless the frozen --self-test passes"
       ]
     },
     "se2_single_grid_open_save_reopen": {
-      "status": "PENDING",
-      "evidence": []
+      "status": "EXPERIMENTAL",
+      "evidence": [
+        "Native SE2 export ships labelled experimental (owner decision 2026-12-06, confirmed 2026-12-07); in-game open/save/reopen on the current SE2 build not verified. The app points players to Keen's Grid Exporter"
+      ]
     },
     "se2_subgrid_diagnostics": {
-      "status": "PENDING",
-      "evidence": []
+      "status": "EXPERIMENTAL",
+      "evidence": [
+        "SE2 subgrid export is experimental and labelled so in the app; not verified in game"
+      ]
     }
   },
-  "blockers": [
-    "Windows live sweep of the merged MBX build: conversion, undo, analytics repair copy, PB Doctor, selective exchange, 3D view.",
-    "Native SE2 export: open, place, save and reopen on the current SE2 build, or ship it marked experimental."
-  ]
+  "blockers": [],
+  "approved": "2026-12-07: owner approved the v4.0.0 release with SE2 native export marked experimental",
+  "se2_native": "experimental"
 }

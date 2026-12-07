@@ -12,6 +12,18 @@ REQUIRED = {"unified_python311", "unified_python312", "catalog_validation", "liv
             "se2_subgrid_diagnostics"}
 
 
+SE2_NATIVE_CHECKS = {"se2_single_grid_open_save_reopen", "se2_subgrid_diagnostics"}
+
+
+def _accepted(key, check, data):
+    if check.get("status") == "PASS":
+        return True
+    # Native SE2 export may ship labelled experimental instead of verified,
+    # as long as the manifest says so and records why.
+    return (key in SE2_NATIVE_CHECKS and data.get("se2_native") == "experimental"
+            and check.get("status") == "EXPERIMENTAL")
+
+
 def validate_gate(data):
     errors = []
     if data.get("version") != __version__:
@@ -20,7 +32,7 @@ def validate_gate(data):
         errors.append("Release is on hold")
     for key in sorted(REQUIRED):
         check = data.get("checks", {}).get(key, {})
-        if check.get("status") != "PASS" or not check.get("evidence"):
+        if not _accepted(key, check, data) or not check.get("evidence"):
             errors.append(f"Missing passing evidence: {key}")
     return errors
 
