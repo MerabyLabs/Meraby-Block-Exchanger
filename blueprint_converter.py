@@ -154,9 +154,9 @@ def required_dlcs(ship: ET.Element, catalog, listed: Sequence[str]) -> List[str]
     needed: set = set()
     unknown_block = False
     from se_assets.block_identity import BlockIdentity
-    for block in ship.iter():
-        if safe_xml.local_tag(block.tag) != "MyObjectBuilder_CubeBlock":
-            continue
+    # iter_cube_blocks also yields blocks stored under their concrete builder
+    # tag (<MyObjectBuilder_AirVent>), not only <MyObjectBuilder_CubeBlock>.
+    for block in safe_xml.iter_cube_blocks(ship):
         identity = BlockIdentity.from_block(block)
         definition = catalog.get_exact(identity.type_id, identity.subtype_id)
         if definition is None:

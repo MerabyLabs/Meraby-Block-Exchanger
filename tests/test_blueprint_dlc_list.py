@@ -69,6 +69,19 @@ def test_required_dlcs_keeps_unknown_packs_while_a_block_is_unknown():
         "Warfare2", "SomeFuturePack", "DecorativeBlocks2"]
 
 
+def test_required_dlcs_counts_blocks_stored_under_their_concrete_tag():
+    catalog = baseline_catalog()
+    fan = next(d for d in catalog.definitions.values() if d.dlc and d.type_id == "AirVent" and d.subtype_id)
+    xml = SHIP.replace(
+        '<MyObjectBuilder_CubeBlock xsi:type="MyObjectBuilder_AirtightHangarDoor">\n'
+        '              <SubtypeName>AirtightHangarDoorWarfare2A</SubtypeName>\n'
+        '              <Min x="0" y="0" z="0" />\n'
+        '            </MyObjectBuilder_CubeBlock>',
+        f'<MyObjectBuilder_AirVent><SubtypeName>{fan.subtype_id}</SubtypeName><Min x="0" y="0" z="0" /></MyObjectBuilder_AirVent>')
+    assert fan.subtype_id in xml
+    assert required_dlcs(_ship(xml), catalog, []) == sorted({*fan.dlc, "DecorativeBlocks2"})
+
+
 def test_dlc_free_copy_lists_no_dlc_when_every_dlc_block_was_replaced(tmp_path):
     source = tmp_path / "Hangar"
     source.mkdir()
