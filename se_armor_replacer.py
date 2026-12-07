@@ -422,7 +422,7 @@ def _resolve_bp_file(raw: str) -> Path:
     return path / "bp.sbc" if path.is_dir() else path
 
 
-def _print_dlc_leftovers(args, replacer: "ArmorBlockReplacer") -> None:
+def _print_dlc_leftovers(args, replacer: "ArmorBlockReplacer", replaced: int = 0) -> None:
     from se_assets.compatibility import baseline_catalog
     from se_assets.dlc_free import scan_blueprint_dlc
 
@@ -434,7 +434,7 @@ def _print_dlc_leftovers(args, replacer: "ArmorBlockReplacer") -> None:
         print("\n" + "\n".join(report.summary_lines()))
         return
     leftover = scan_blueprint_dlc(target, baseline_catalog(), {})
-    print("\n" + "\n".join(leftover.summary_lines()))
+    print("\n" + "\n".join(leftover.leftover_lines(replaced)))
 
 
 def _report_cli(args) -> int:
@@ -639,7 +639,7 @@ def main() -> int:
         if replacements == 0:
             print("\nNo matching mapped blocks were found for the selected categories.")
         if args.dlc_free:
-            _print_dlc_leftovers(args, replacer)
+            _print_dlc_leftovers(args, replacer, replacements)
         _emit_armor_mod_warning(replacer)
         return 0
     except FileNotFoundError as exc:

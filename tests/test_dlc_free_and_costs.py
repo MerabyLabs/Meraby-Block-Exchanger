@@ -184,7 +184,7 @@ def test_cli_dlc_free_writes_a_copy_and_lists_leftovers(tmp_path: Path, monkeypa
     assert se_armor_replacer.main() == 0
     text = capsys.readouterr().out
     assert "Replacements made: 1" in text
-    assert kept[1] in text and "have no base-game twin" in text
+    assert kept[1] in text and "Replaced 1 DLC blocks" in text and "still need DLC" in text
 
 
 def test_refining_time_uses_the_ore_rate_table():
@@ -224,3 +224,38 @@ def test_modio_zip_rejects_escaping_entries(tmp_path: Path, name: str):
         zf.writestr(name, "<Definitions/>")
     with pytest.raises(ValueError, match="Illegal zip entry"):
         ModioFetcher.extract_zip_blueprint(archive, tmp_path / "out")
+
+
+@pytest.mark.parametrize("subtype", ["EventControllerLarge", "SlidingHatchDoor", "AirVentFanFull",
+                                     "LadderShaft", "PipeWorkBlockB", "TransparentLCDLarge"])
+def test_game_blocks_are_not_reported_as_mod_blocks(subtype: str):
+    from blueprint_mod_warning import is_unresolved_mod_subtype
+
+    assert not is_unresolved_mod_subtype(subtype)
+    assert is_unresolved_mod_subtype("STR350_FlatThruster")
+
+
+def test_reactor_counts_as_power_by_block_type():
+    result = BlueprintAnalyticsEngine().analyze_counts(
+        {"SmallBlockLargeGenerator": 1, "SmallBlockCockpit": 1}, blueprint_name="t")
+    codes = {i.code for i in result.health_issues}
+    assert "missing_power" not in codes and "missing_control" not in codes
+
+
+def test_dlc_free_twice_numbers_the_copy_and_reports_fresh_warnings(tmp_path: Path):
+    source = _write_blueprint(tmp_path / "Ship", [("BatteryBlock", "LargeBlockBatteryReskin")])
+    converter = BlueprintConverter(include_profiles=False)
+    converter.last_mod_block_warning = "stale warning from an earlier ship"
+    first, _scanned, _converted = converter.make_dlc_free(source)
+    assert converter.last_mod_block_warning == ""
+    second, _scanned, converted = converter.make_dlc_free(source)
+    assert (first.name, second.name, converted) == ("DLCFREE_Ship", "DLCFREE_Ship (2)", 1)
+
+
+def test_leftover_lines_lead_with_what_was_replaced(tmp_path: Path):
+    kept = _kept_dlc_block()
+    folder = _write_blueprint(tmp_path / "Ship", [kept])
+    report = scan_blueprint_dlc(folder / "bp.sbc", baseline_catalog(), {})
+    lines = report.leftover_lines(27)
+    assert lines[0] == "Replaced 27 DLC blocks with base-game versions."
+    assert any(kept[1] in line for line in lines)

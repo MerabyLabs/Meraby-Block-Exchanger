@@ -172,11 +172,12 @@ class PreviewPanel(ctk.CTkFrame):
             self,
             fg_color=TacticalTheme.BG_DARK,
             segmented_button_fg_color=TacticalTheme.BG_MEDIUM,
-            segmented_button_selected_color=TacticalTheme.ORANGE_PRIMARY,
-            segmented_button_selected_hover_color=TacticalTheme.ORANGE_DIM,
+            # Dark amber keeps white tab labels readable on the selected tab too.
+            segmented_button_selected_color=TacticalTheme.TAB_SELECTED,
+            segmented_button_selected_hover_color=TacticalTheme.TAB_SELECTED_HOVER,
             segmented_button_unselected_color=TacticalTheme.BG_MEDIUM,
             segmented_button_unselected_hover_color=TacticalTheme.BG_GLASS,
-            text_color=TacticalTheme.TEXT_GRAY,
+            text_color=TacticalTheme.TEXT_WHITE,
             text_color_disabled=TacticalTheme.TEXT_GRAY,
             corner_radius=6,
         )

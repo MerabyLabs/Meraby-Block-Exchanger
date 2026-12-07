@@ -285,10 +285,23 @@ class BlueprintConverter:
             raise ValueError(unsafe_hits[0])
         self.last_skipped_pairs = [f"{i.source} -> {i.target}: {i.reason}" for i in skipped
                                    if unsafe_hits and i.source in unsafe_hits[0]]
-        destination = source_path.parent / f"{prefix}{source_path.name}"
+        self.last_mod_block_warning = ""
+        destination = self._free_destination(source_path.parent, f"{prefix}{source_path.name}")
         scanned, converted = self._publish_copy(source_path, destination,
             lambda path: self._rewrite_with_mapping(path, safe))
+        from blueprint_mod_warning import warning_for_blueprint_file
+        self.last_mod_block_warning = warning_for_blueprint_file(destination / "bp.sbc")
         return destination, scanned, converted
+
+    @staticmethod
+    def _free_destination(parent: Path, name: str) -> Path:
+        """``name``, or ``name (2)``, ``name (3)``… when a copy with that name already exists."""
+        candidate = parent / name
+        number = 2
+        while candidate.exists():
+            candidate = parent / f"{name} ({number})"
+            number += 1
+        return candidate
 
     def create_converted_blueprint(
         self,

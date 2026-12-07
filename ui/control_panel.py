@@ -8,6 +8,9 @@ from ui.labels import (
     armor_convertible_total,
     category_label,
     convert_button_text,
+    convert_button_variants,
+    fit_text,
+    label_wraplength,
     convertible_total,
     grouped_category_ids,
 )
@@ -43,6 +46,8 @@ class ControlPanel(ctk.CTkFrame):
         self._reverse = False
         self._counts_stale = False
 
+        self._wrap_labels: list[tuple[ctk.CTkLabel, int]] = []
+        self._cta_variants: list[str] = ["Select a blueprint to convert"]
         container = ctk.CTkScrollableFrame(self, fg_color="transparent")
         container.pack(fill="both", expand=True, padx=2, pady=2)
 
@@ -66,6 +71,7 @@ class ControlPanel(ctk.CTkFrame):
             anchor="w",
         )
         self.ship_name_label.pack(fill="x", padx=14, pady=(2, 8))
+        self._track_wrap(self.ship_name_label, 60)
 
         chips = ctk.CTkFrame(details_frame, fg_color="transparent")
         chips.pack(fill="x", padx=14, pady=(0, 12))
@@ -152,6 +158,7 @@ class ControlPanel(ctk.CTkFrame):
             anchor="w",
         )
         self.change_summary.pack(fill="x", padx=14, pady=(0, 12))
+        self._track_wrap(self.change_summary, 60)
 
         mode_frame = ctk.CTkFrame(container, fg_color="transparent")
         mode_frame.pack(fill="x", padx=10, pady=(8, 4))
@@ -201,7 +208,7 @@ class ControlPanel(ctk.CTkFrame):
             font=TacticalTheme.FONT_SMALL,
             text_color=TacticalTheme.TEXT_GRAY,
         ).pack(anchor="w", padx=14, pady=(12, 2))
-        ctk.CTkLabel(
+        category_hint = ctk.CTkLabel(
             category_frame,
             text="Armor is the usual starting point. Add more only if you want those blocks swapped too.",
             font=TacticalTheme.FONT_SMALL,
@@ -209,13 +216,20 @@ class ControlPanel(ctk.CTkFrame):
             wraplength=280,
             justify="left",
             anchor="w",
-        ).pack(fill="x", padx=14, pady=(0, 8))
+        )
+        category_hint.pack(fill="x", padx=14, pady=(0, 8))
+        self._track_wrap(category_hint, 60)
 
         self.category_checks_frame = ctk.CTkFrame(category_frame, fg_color="transparent")
         self.category_checks_frame.pack(fill="x", padx=10, pady=(0, 12))
-        ctk.CTkLabel(category_frame, text="Only catalog-valid, same-type and same-footprint swaps are enabled. Unsupported pairs are omitted.",
-                     font=TacticalTheme.FONT_SMALL, text_color=TacticalTheme.TEXT_GRAY,
-                     wraplength=250, justify="left").pack(fill="x", padx=14, pady=(0, 10))
+        safety_note = ctk.CTkLabel(
+            category_frame,
+            text="Only catalog-valid, same-type and same-footprint swaps are enabled. Unsupported pairs are omitted.",
+            font=TacticalTheme.FONT_SMALL, text_color=TacticalTheme.TEXT_GRAY,
+            wraplength=250, justify="left", anchor="w",
+        )
+        safety_note.pack(fill="x", padx=14, pady=(0, 10))
+        self._track_wrap(safety_note, 60)
 
         self.progress = ProgressRing(container)
         self.progress.pack(fill="x", padx=10)
@@ -233,8 +247,9 @@ class ControlPanel(ctk.CTkFrame):
             command=self._convert,
         )
         self.convert_btn.pack(fill="x", padx=10, pady=(10, 4))
+        self.convert_btn.bind("<Configure>", lambda _e: self._fit_cta(), add="+")
 
-        ctk.CTkLabel(
+        copy_note = ctk.CTkLabel(
             container,
             text="Creates a new copy. Your original blueprint stays untouched — Undo removes the copy.",
             font=TacticalTheme.FONT_SMALL,
@@ -242,7 +257,9 @@ class ControlPanel(ctk.CTkFrame):
             wraplength=300,
             justify="left",
             anchor="w",
-        ).pack(fill="x", padx=14, pady=(0, 10))
+        )
+        copy_note.pack(fill="x", padx=14, pady=(0, 10))
+        self._track_wrap(copy_note, 50)
 
         secondary = ctk.CTkFrame(container, fg_color="transparent")
         secondary.pack(fill="x", padx=10, pady=(0, 12))
@@ -380,13 +397,77 @@ class ControlPanel(ctk.CTkFrame):
         )
         self._refresh_cta()
 
+    def _track_wrap(self, label: ctk.CTkLabel, inset: int) -> None:
+        """Rewrap this label whenever the panel width changes (DPI-aware)."""
+        self._wrap_labels.append((label, inset))
+        if len(self._wrap_labels) == 1:
+            self.bind("<Configure>", self._on_panel_resize, add="+")
+
+    def _on_panel_resize(self, event=None) -> None:
+        width = event.width if event is not None else self.winfo_width()
+        if width <= 1:
+            return
+        scaling = ctk.ScalingTracker.get_widget_scaling(self)
+        for label, inset in self._wrap_labels:
+            wrap = label_wraplength(width, scaling, inset)
+            if label.cget("wraplength") != wrap:
+                label.configure(wraplength=wrap)
+        self._panel_width = width
+        for checkbox in self.category_checks_frame.winfo_children():
+            self._wrap_checkbox(checkbox)
+
+    def _wrap_checkbox(self, checkbox) -> None:
+        """Long mod category names wrap instead of running off the panel."""
+        text_label = getattr(checkbox, "_text_label", None)
+        width = getattr(self, "_panel_width", 0)
+        if text_label is None or width <= 1:
+            return
+        scaling = ctk.ScalingTracker.get_widget_scaling(self)
+        # The inner label is plain tkinter, so its wraplength is in real pixels.
+        wrap = label_wraplength(width, scaling, 110) * scaling
+        try:
+            text_label.configure(wraplength=int(wrap), justify="left")
+        except Exception:  # noqa: BLE001
+            # A CustomTkinter release without this inner label keeps one-line text.
+            return
+
+    def _set_cta(self, *, state: str, text: str, count: int) -> None:
+        """Set the Convert button, falling back to shorter text when it would be cut off."""
+        self._cta_variants = convert_button_variants(text, count)
+        self.convert_btn.configure(state=state)
+        self._fit_cta()
+
+    def _fit_cta(self) -> None:
+        width = self.convert_btn.winfo_width()
+        if width <= 1:
+            self.convert_btn.configure(text=self._cta_variants[0])
+            return
+        font = self.convert_btn.cget("font")
+        scaling = ctk.ScalingTracker.get_widget_scaling(self.convert_btn)
+        if hasattr(font, "measure"):
+            def measure(text: str) -> float:
+                return font.measure(text) * scaling
+        else:
+            import tkinter.font as tkfont
+            family, size, *rest = font
+            tk_font = tkfont.Font(
+                root=self.convert_btn, family=family, size=-abs(round(size * scaling)),
+                weight="bold" if "bold" in rest else "normal",
+            )
+            measure = tk_font.measure
+        # measure() returns real pixels; keep room for the rounded corners.
+        available = width - 32
+        text = fit_text(self._cta_variants, measure, available)
+        if self.convert_btn.cget("text") != text:
+            self.convert_btn.configure(text=text)
+
     def _selected_category_ids(self) -> list[str]:
         return [name for name, var in self._category_vars.items() if var.get()]
 
     def mark_counts_stale(self):
         """Disable Convert until a rescan or dry-run refresh replaces stale totals."""
         self._counts_stale = True
-        self.convert_btn.configure(state="disabled", text="Updating conversion counts…")
+        self._set_cta(state="disabled", text="Updating conversion counts…", count=0)
         self.ready_chip.value_label.configure(text="…")
         self.change_summary.configure(
             text="Updating conversion counts for the selected categories…"
@@ -399,8 +480,9 @@ class ControlPanel(ctk.CTkFrame):
     def set_convert_enabled(self, enabled: bool):
         """Enable or disable the convert button (legacy API)."""
         if not enabled:
-            self.convert_btn.configure(
+            self._set_cta(
                 state="disabled",
+                count=0,
                 text=convert_button_text(
                     count=0,
                     reverse=self._reverse,
@@ -416,8 +498,9 @@ class ControlPanel(ctk.CTkFrame):
         """Update the primary CTA copy and enabled state together."""
         self._counts_stale = False
         self._reverse = reverse
-        self.convert_btn.configure(
+        self._set_cta(
             state="normal" if enabled else "disabled",
+            count=count,
             text=convert_button_text(
                 count=count,
                 reverse=reverse,
@@ -446,8 +529,9 @@ class ControlPanel(ctk.CTkFrame):
         count = convertible_total(self._blueprint) if self._blueprint else 0
         has_blueprint = self._blueprint is not None
         enabled = has_blueprint and count > 0
-        self.convert_btn.configure(
+        self._set_cta(
             state="normal" if enabled else "disabled",
+            count=count,
             text=convert_button_text(
                 count=count,
                 reverse=self._reverse,
@@ -535,6 +619,7 @@ class ControlPanel(ctk.CTkFrame):
                     command=self._emit_category_change,
                 )
                 checkbox.grid(row=row, column=col, sticky="w", padx=4, pady=2)
+                self._wrap_checkbox(checkbox)
                 row += 1
             if col != 0:
                 row += 1

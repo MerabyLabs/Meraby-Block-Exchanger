@@ -30,7 +30,8 @@ v4 replaces the v3 conversion engine. Every swap is now checked against the Spac
 - Ingot totals use the game's own assembler recipes (a steel plate is 21 iron at 1x), divided by your world's assembler efficiency; ore uses the base refinery yields. The bill of materials now fills in the ingot column, which was always zero before.
 - **Server limits…** in Analytics (and `--report --pcu-limit/--block-limit`) flags a blueprint over your server's PCU or block limit and names the biggest PCU users.
 - **Refresh block data from game** re-reads block data from your install after a game update; MBX warns when your game has blocks its data does not list.
-- A 3D viewer renders the blueprint from the catalog's block sizes.
+- A 3D viewer renders the blueprint from the catalog's block sizes. Ships saved far from the world origin no longer break into slices, rotor and piston subgrids sit on their bases, and the caption says how many interior blocks are hidden inside the hull.
+- The left panel grows with the window and rewraps its text, so nothing is cut off at 125% or 150% Windows display scaling; long ship names wrap and the Convert button shortens its label when space is tight.
 - PB Doctor refuses `using` directives, which in-game scripts cannot compile.
 
 ### Space Engineers 2 (experimental)
