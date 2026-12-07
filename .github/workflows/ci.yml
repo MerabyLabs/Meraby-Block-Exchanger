@@ -42,3 +42,26 @@ jobs:
         run: python -m pytest -q --junitxml=artifacts/pytest.xml
       - name: Clean portable-source integrity
         run: python tools/check_package.py
+
+  frozen-selftest:
+    # The release workflow refuses to publish unless the frozen exe passes its
+    # --self-test; run the same build on every PR so a tag never finds out first.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build executable
+        run: python -m PyInstaller --noconfirm --clean Meraby_Block_Exchanger.spec
+      - name: Frozen self-test
+        shell: pwsh
+        run: |
+          $version = python -c "from version import __version__; print(__version__)"
+          $exe = (Resolve-Path "dist/Meraby_Block_Exchanger_v$version.exe").Path
+          $report = Join-Path $env:RUNNER_TEMP "sebx-frozen-selftest.json"
+          $probe = Start-Process -FilePath $exe -ArgumentList @('--self-test', $report, '--no-gpu') -WindowStyle Hidden -PassThru -Wait
+          if (Test-Path $report) { Get-Content -LiteralPath $report -Raw } else { Write-Host "No self-test report written" }
+          if ($probe.ExitCode -ne 0) { throw "Frozen runtime check failed (exit $($probe.ExitCode))" }

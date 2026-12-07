@@ -57,8 +57,9 @@ jobs:
           $version = python -c "from version import __version__; print(__version__)"
           $exe = (Resolve-Path "dist/Meraby_Block_Exchanger_v$version.exe").Path
           $report = Join-Path $env:RUNNER_TEMP "sebx-frozen-selftest.json"
-          $probe = Start-Process -FilePath $exe -ArgumentList @('--self-test', $report) -WindowStyle Hidden -PassThru -Wait
-          if ($probe.ExitCode -ne 0) { throw "Frozen runtime check failed" }
+          $probe = Start-Process -FilePath $exe -ArgumentList @('--self-test', $report, '--no-gpu') -WindowStyle Hidden -PassThru -Wait
+          if (Test-Path $report) { Get-Content -LiteralPath $report -Raw } else { Write-Host "No self-test report written" }
+          if ($probe.ExitCode -ne 0) { throw "Frozen runtime check failed (exit $($probe.ExitCode))" }
           $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
           if (-not $result.passed -or $result.version -ne $version) { throw "Invalid frozen metadata" }
 
