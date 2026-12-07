@@ -141,6 +141,75 @@ def _sync_ship_blueprint_identity(bp_file: Path, identity: str) -> None:
     safe_xml.safe_write(tree, bp_file)
 
 
+def required_dlcs(ship: ET.Element, catalog, listed: Sequence[str]) -> List[str]:
+    """DLC names a ship's blocks need, for the blueprint's ``<DLC>`` list.
+
+    Space Engineers writes one ``<DLC>`` per pack the blocks come from, and the
+    blueprint screen shows them. A copy that swapped DLC blocks out must drop
+    the packs it no longer uses. Known blocks decide the known packs; a listed
+    pack the catalog has never heard of stays while any block is unknown,
+    since that block may belong to it.
+    """
+    known_packs = {name for d in catalog.definitions.values() for name in d.dlc}
+    needed: set = set()
+    unknown_block = False
+    from se_assets.block_identity import BlockIdentity
+    # iter_cube_blocks also yields blocks stored under their concrete builder
+    # tag (<MyObjectBuilder_AirVent>), not only <MyObjectBuilder_CubeBlock>.
+    for block in safe_xml.iter_cube_blocks(ship):
+        identity = BlockIdentity.from_block(block)
+        definition = catalog.get_exact(identity.type_id, identity.subtype_id)
+        if definition is None:
+            unknown_block = True
+            continue
+        needed.update(definition.dlc)
+    if unknown_block:
+        needed.update(name for name in listed if name not in known_packs)
+    ordered = [name for name in listed if name in needed]
+    ordered += sorted(needed - set(ordered))
+    return ordered
+
+
+def _sync_ship_blueprint_dlcs(bp_file: Path, catalog=None) -> None:
+    """Rewrite each ShipBlueprint's ``<DLC>`` list to what its blocks still need."""
+    if catalog is None:
+        from se_assets.compatibility import baseline_catalog
+        catalog = baseline_catalog()
+    tree = safe_xml.parse(bp_file)
+    changed = False
+    for ship in tree.getroot().iter():
+        if safe_xml.local_tag(ship.tag) != "ShipBlueprint":
+            continue
+        children = list(ship)
+        old = [c for c in children if safe_xml.local_tag(c.tag) == "DLC"]
+        listed = [(c.text or "").strip() for c in old if (c.text or "").strip()]
+        wanted = required_dlcs(ship, catalog, listed)
+        if wanted == listed:
+            continue
+        if old:
+            position = children.index(old[0])
+            tag, tail = old[0].tag, old[-1].tail
+            indent = old[0].tail
+        else:
+            anchor = next((c for c in children if safe_xml.local_tag(c.tag) == "DisplayName"), None)
+            if anchor is None:
+                anchor = next((c for c in children if safe_xml.local_tag(c.tag) == "Id"), None)
+            position = children.index(anchor) + 1 if anchor is not None else 0
+            tag = "DLC"
+            indent = anchor.tail if anchor is not None else None
+            tail = indent
+        for element in old:
+            ship.remove(element)
+        for offset, name in enumerate(wanted):
+            element = ET.Element(tag)
+            element.text = name
+            element.tail = indent if offset < len(wanted) - 1 else tail
+            ship.insert(position + offset, element)
+        changed = True
+    if changed:
+        safe_xml.safe_write(tree, bp_file)
+
+
 class BlueprintConverter:
     """Converts blueprints by copying and applying selected mapping categories."""
 
@@ -231,6 +300,8 @@ class BlueprintConverter:
             # A transform may rewrite bp.sbc from a tree parsed off the source;
             # sync the ship name to the new folder after it.
             _sync_ship_blueprint_identity(bp_file, destination.name)
+            # Swapped-out DLC blocks must not keep their pack in the header list.
+            _sync_ship_blueprint_dlcs(bp_file)
             fingerprint = self._output_fingerprint(stage.resolve())
             if destination.exists():
                 raise FileExistsError(f"Converted copy already exists: {destination}")

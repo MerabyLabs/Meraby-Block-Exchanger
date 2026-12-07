@@ -10,6 +10,13 @@ Portable build: `Meraby_Block_Exchanger_v{semver}.exe`, with `Meraby_Block_Excha
 
 Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block_exchanger` when AppData is not set). The `.sebx-profile` extension is also unchanged. Existing installs keep their settings and profiles.
 
+## v4.0.2 (2026-12-07)
+
+Fixes for two problems found in the Windows live test.
+
+- **DLC-free copies no longer list the DLC packs they stopped using.** Every copy MBX writes now rewrites the blueprint's `<DLC>` list to the packs its blocks still need, so a ship whose DLC blocks were all replaced shows no DLC in the game's blueprint screen. A pack the block catalog does not know is kept while the ship has blocks the catalog does not know.
+- **One click on X closes the app.** Closing used to tear down every window part one by one, which could keep the window open for several seconds; the app now hides at once and exits.
+
 ## v4.0.1 (2026-12-07)
 
 First public build of the v4 line. Same as v4.0.0, which was tagged but never published: its release build stopped at the frozen self-test because GitHub's Windows build machine has no OpenGL 3.3 driver. The self-test now checks the packaged shaders on such machines, and every pull request builds the exe and runs that self-test.

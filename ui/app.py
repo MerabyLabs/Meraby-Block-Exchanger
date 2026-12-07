@@ -1965,56 +1965,36 @@ class TacticalCommandCenter(ctk.CTk):
             pass  # Tk is already torn down
 
     def _on_close(self):
-        import tkinter as tk
+        """Quit on the first click.
 
+        Tearing down every CustomTkinter widget, the 3D view and the
+        drag-and-drop hook one by one could keep the window alive for several
+        seconds on Windows, so players clicked X again and again. Hide the
+        window at once, unhook drag-and-drop, and end the process; copies are
+        written to a staging folder and renamed, so a half-written copy is
+        never left in the blueprint list. A watchdog ends the process even if
+        a step hangs.
+        """
         if self._closing:
             os._exit(0)
         self._closing = True
+        watchdog = threading.Timer(1.5, lambda: os._exit(0))
+        watchdog.daemon = True
+        watchdog.start()
         try:
-            self._jobs.cancel_stale()
+            self.withdraw()
+            self.update_idletasks()
         except Exception:
-            pass
-        for attr in ("_rescan_after_id", "_preview_after_id"):
-            job = getattr(self, attr, None)
-            if job is not None:
-                try:
-                    self.after_cancel(job)
-                except Exception:
-                    pass  # after id already fired or Tk is gone
-                setattr(self, attr, None)
-        try:
-            self.control_panel.progress.stop()
-        except Exception:
-            pass  # progress widget may already be destroyed
-        try:
-            self.toasts.dismiss_all()
-        except Exception:
-            pass  # toast overlay may already be destroyed
-        try:
-            if self._profile_editor is not None and self._profile_editor.winfo_exists():
-                self._profile_editor.grab_release()
-                self._profile_editor.destroy()
-        except Exception:
-            pass  # profile editor may already be closed
-        try:
-            for widget in list(self.winfo_children()):
-                if isinstance(widget, (ctk.CTkToplevel, tk.Toplevel)):
-                    try:
-                        widget.destroy()
-                    except Exception:
-                        pass  # child toplevel already destroyed
-        except Exception:
-            pass  # winfo_children can fail after partial teardown
+            pass  # window already gone
         try:
             self._drop_target.disable()
         except Exception:
-            pass  # drag-drop subclass may already be restored
+            pass  # drag-drop hook already restored
         try:
-            self.destroy()
+            self._jobs.cancel_stale()
         except Exception:
-            pass  # destroy is best-effort before os._exit
+            pass  # job tracker already torn down
         os._exit(0)
-
 
 def main():
     app = None

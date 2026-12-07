@@ -102,9 +102,7 @@ def scan_blueprint_dlc(
     tree = safe_xml.parse(Path(bp_file))
     report = DlcReport()
     mapping = mapping or {}
-    for block in tree.getroot().iter():
-        if safe_xml.local_tag(block.tag) != "MyObjectBuilder_CubeBlock":
-            continue
+    for block in safe_xml.iter_cube_blocks(tree.getroot()):
         report.total_blocks += 1
         identity = BlockIdentity.from_block(block)
         definition = catalog.get_exact(identity.type_id, identity.subtype_id)

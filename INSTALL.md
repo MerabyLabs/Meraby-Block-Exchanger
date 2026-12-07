@@ -1,12 +1,12 @@
-# Install Meraby Block Exchanger v4.0.1
+# Install Meraby Block Exchanger v4.0.2
 
 This v4 build is a **release candidate**. Read [COMPATIBILITY](COMPATIBILITY.md)
 before using experimental SE2 migration. Do not tag/publish until native acceptance passes.
 
 ## Windows portable executable
 
-When a verified build is available, extract `Meraby_Block_Exchanger_v4.0.1_Portable.zip`
-to a writable folder and run `Meraby_Block_Exchanger_v4.0.1.exe`. Python is not required
+When a verified build is available, extract `Meraby_Block_Exchanger_v4.0.2_Portable.zip`
+to a writable folder and run `Meraby_Block_Exchanger_v4.0.2.exe`. Python is not required
 for the executable. Never run an executable directly from inside its ZIP archive.
 
 Check the archive/executable hash against the accompanying `SHA256SUMS.txt` or
@@ -17,7 +17,7 @@ Check the archive/executable hash against the accompanying `SHA256SUMS.txt` or
 a separate shortcut without replacing an existing one:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File create_desktop_shortcut.ps1 -TargetFolder "D:\Apps\MBX" -TargetPath "D:\Apps\MBX\Meraby_Block_Exchanger_v4.0.1.exe" -ShortcutPath "D:\Apps\MBX\MBX v4 Test.lnk"
+powershell -ExecutionPolicy Bypass -File create_desktop_shortcut.ps1 -TargetFolder "D:\Apps\MBX" -TargetPath "D:\Apps\MBX\Meraby_Block_Exchanger_v4.0.2.exe" -ShortcutPath "D:\Apps\MBX\MBX v4 Test.lnk"
 ```
 
 ## Source installation

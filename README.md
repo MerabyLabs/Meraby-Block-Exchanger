@@ -2,7 +2,7 @@
 
 ## Offline blueprint toolkit
 
-**Version 4.0.1 (released 2026-12-07) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. A paid commercial license is not currently for sale.**
+**Version 4.0.2 (released 2026-12-07) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. A paid commercial license is not currently for sale.**
 
 [![CI](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml)
 [![Release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml)
@@ -34,7 +34,7 @@ Full terms: see [LICENSE](LICENSE). For commercial licensing inquiries email leg
 
 ## Download
 
-Builds are published only at <https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases>. The current build is **v4.0.1**. What was verified before release is recorded in the [acceptance manifest](release_acceptance.json); native Space Engineers 2 export is experimental.
+Builds are published only at <https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases>. The current build is **v4.0.2**. What was verified before release is recorded in the [acceptance manifest](release_acceptance.json); native Space Engineers 2 export is experimental.
 
 Each release ships:
 
