@@ -71,6 +71,7 @@ class BlueprintPanel(ctk.CTkFrame):
         self._selected_indices: set = set()
         self._recent_lookup = {}
         self._empty_reason = "empty"
+        self._empty_frame = None
 
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=14, pady=(14, 6))
@@ -177,55 +178,11 @@ class BlueprintPanel(ctk.CTkFrame):
         """Rebuild all card widgets."""
         for child in self._scroll_frame.winfo_children():
             child.destroy()
+        self._empty_frame = None
         self._cards.clear()
 
         if not blueprints:
-            searching = bool(self.search_var.get().strip()) and bool(self._blueprints)
-            title, body = library_empty_copy("search" if searching else self._empty_reason)
-            empty = ctk.CTkFrame(self._scroll_frame, fg_color="transparent")
-            empty.pack(fill="x", padx=8, pady=28)
-            ctk.CTkLabel(
-                empty,
-                text=title,
-                font=TacticalTheme.FONT_LARGE,
-                text_color=TacticalTheme.TEXT_WHITE,
-                wraplength=260,
-                justify="center",
-            ).pack(pady=(0, 6))
-            ctk.CTkLabel(
-                empty,
-                text=body,
-                wraplength=260,
-                font=TacticalTheme.FONT_SMALL,
-                text_color=TacticalTheme.TEXT_GRAY,
-                justify="center",
-            ).pack(pady=(0, 12))
-            if searching:
-                ctk.CTkButton(
-                    empty,
-                    text="Clear search",
-                    font=TacticalTheme.FONT_SMALL,
-                    fg_color=TacticalTheme.CYAN_PRIMARY,
-                    text_color=TacticalTheme.BG_DARK,
-                    hover_color=TacticalTheme.CYAN_DIM,
-                    width=140,
-                    height=32,
-                    corner_radius=8,
-                    command=lambda: self.search_var.set(""),
-                ).pack()
-            elif self._on_browse:
-                ctk.CTkButton(
-                    empty,
-                    text="Open folder",
-                    font=TacticalTheme.FONT_SMALL,
-                    fg_color=TacticalTheme.CYAN_PRIMARY,
-                    text_color=TacticalTheme.BG_DARK,
-                    hover_color=TacticalTheme.CYAN_DIM,
-                    width=140,
-                    height=32,
-                    corner_radius=8,
-                    command=self._on_browse,
-                ).pack()
+            self._show_empty(bool(self.search_var.get().strip()) and bool(self._blueprints))
             return
 
         for i, bp in enumerate(blueprints):
@@ -265,6 +222,55 @@ class BlueprintPanel(ctk.CTkFrame):
         if self._on_select:
             self._on_select(bp)
 
+    def _show_empty(self, searching: bool) -> None:
+        """Explain an empty list: missing folder, empty folder or no search match."""
+        title, body = library_empty_copy("search" if searching else self._empty_reason)
+        empty = ctk.CTkFrame(self._scroll_frame, fg_color="transparent")
+        self._empty_frame = empty
+        empty.pack(fill="x", padx=8, pady=28)
+        ctk.CTkLabel(
+            empty,
+            text=title,
+            font=TacticalTheme.FONT_LARGE,
+            text_color=TacticalTheme.TEXT_WHITE,
+            wraplength=260,
+            justify="center",
+        ).pack(pady=(0, 6))
+        ctk.CTkLabel(
+            empty,
+            text=body,
+            wraplength=260,
+            font=TacticalTheme.FONT_SMALL,
+            text_color=TacticalTheme.TEXT_GRAY,
+            justify="center",
+        ).pack(pady=(0, 12))
+        if searching:
+            ctk.CTkButton(
+                empty,
+                text="Clear search",
+                font=TacticalTheme.FONT_SMALL,
+                fg_color=TacticalTheme.CYAN_PRIMARY,
+                text_color=TacticalTheme.BG_DARK,
+                hover_color=TacticalTheme.CYAN_DIM,
+                width=140,
+                height=32,
+                corner_radius=8,
+                command=lambda: self.search_var.set(""),
+            ).pack()
+        elif self._on_browse:
+            ctk.CTkButton(
+                empty,
+                text="Open folder",
+                font=TacticalTheme.FONT_SMALL,
+                fg_color=TacticalTheme.CYAN_PRIMARY,
+                text_color=TacticalTheme.BG_DARK,
+                hover_color=TacticalTheme.CYAN_DIM,
+                width=140,
+                height=32,
+                corner_radius=8,
+                command=self._on_browse,
+            ).pack()
+
     def _on_search(self):
         """Filter cards based on search text without destroying widgets."""
         if not self._cards:
@@ -279,6 +285,11 @@ class BlueprintPanel(ctk.CTkFrame):
         for visible, card in enumerate(packed):
             card.index = visible
             card.pack(fill="x", padx=4, pady=3)
+        if self._empty_frame is not None:
+            self._empty_frame.destroy()
+            self._empty_frame = None
+        if not packed:
+            self._show_empty(searching=True)
 
     def _get_visible_blueprints(self):
         """Return the currently visible (possibly filtered) blueprints."""

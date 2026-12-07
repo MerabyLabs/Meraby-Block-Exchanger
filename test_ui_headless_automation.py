@@ -52,6 +52,14 @@ class TestUIHeadlessAutomation(unittest.TestCase):
                 app.on_blueprint_select(battleship)
                 self.assertEqual(app.selected_blueprint.name, battleship.name)
 
+                # A search with no match explains itself and offers Clear search.
+                app.blueprint_panel.search_var.set("zzz-no-such-ship")
+                app.update()
+                self.assertIsNotNone(app.blueprint_panel._empty_frame)
+                app.blueprint_panel.search_var.set("")
+                app.update()
+                self.assertIsNone(app.blueprint_panel._empty_frame)
+
                 panel = SelectiveExchangePanel(app)
                 panel.load_blueprint(battleship)
                 app.update()

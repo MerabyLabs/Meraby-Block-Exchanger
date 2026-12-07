@@ -107,7 +107,7 @@ class SettingsStore:
             if not isinstance(data, dict):
                 raise ValueError("settings root must be an object")
             return AppSettings.from_dict(data)
-        except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        except (OSError, json.JSONDecodeError, TypeError, ValueError, OverflowError) as exc:
             print(
                 f"Warning: could not read settings ({self.path}): {exc}. Using defaults.",
                 file=sys.stderr,

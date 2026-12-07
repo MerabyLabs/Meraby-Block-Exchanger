@@ -53,6 +53,8 @@ def test_corrupt_settings_do_not_raise(tmp_path: Path):
     assert settings.enabled_categories == ["armor"]
     path.write_text('{"cache_hours": "nope"}', encoding="utf-8")
     assert SettingsStore(path).load().cache_hours == 24
+    path.write_text('{"cache_hours": 1e999}', encoding="utf-8")
+    assert SettingsStore(path).load().cache_hours == 24
 
 
 def test_broken_profile_is_skipped(tmp_path: Path):
