@@ -2,7 +2,7 @@
 
 ## Offline blueprint toolkit
 
-**Version 4.0.0 (release candidate, not yet published) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. Commercial use requires a license.**
+**Version 4.0.0 (release candidate, not yet published) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. A paid commercial license is not currently for sale.**
 
 [![CI](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml)
 [![Release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml)

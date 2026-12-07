@@ -2,7 +2,7 @@
 
 import unittest
 
-from ui.labels import convert_button_variants, fit_text, label_wraplength
+from ui.labels import convert_button_variants, fit_text, label_wraplength, library_empty_copy
 
 
 class ResponsiveLabelTests(unittest.TestCase):
@@ -24,6 +24,11 @@ class ResponsiveLabelTests(unittest.TestCase):
         self.assertEqual(label_wraplength(480, 1.0, 60), 420)
         self.assertEqual(label_wraplength(100, 2.0, 60), 120)
         self.assertEqual(label_wraplength(400, 0, 0), 400)
+
+    def test_empty_library_copy_names_the_reason(self):
+        self.assertIn("not found", library_empty_copy("missing")[0])
+        self.assertIn("search", library_empty_copy("search")[0])
+        self.assertIn("bp.sbc", library_empty_copy("empty")[1])
 
 
 if __name__ == "__main__":

@@ -188,3 +188,25 @@ def card_status_label(convertible: int, scanned: bool) -> str:
     if convertible <= 0:
         return "Already matches"
     return f"{convertible} ready to convert"
+
+
+def library_empty_copy(reason: str) -> tuple[str, str]:
+    """Title and body for the blueprint list when there is nothing to pick."""
+    if reason == "missing":
+        return (
+            "Space Engineers folder not found",
+            "On Windows, ships usually live in %APPDATA%\\SpaceEngineers\\Blueprints\\local.\n"
+            "Open that folder, or drop a blueprint folder on this window.\n"
+            "Convert always writes a new copy and leaves the original ship alone.",
+        )
+    if reason == "search":
+        return (
+            "No ships match that search",
+            "Clear the search box to see every ship in this folder.",
+        )
+    return (
+        "No ships in this folder",
+        "Each ship is a folder that contains bp.sbc.\n"
+        "Open your local blueprints folder, or use File → Import Workshop / Mod.io blueprint.\n"
+        "Convert writes a new copy beside the original. It does not overwrite the ship you picked.",
+    )

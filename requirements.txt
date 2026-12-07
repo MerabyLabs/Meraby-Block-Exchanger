@@ -4,7 +4,7 @@ customtkinter>=6.0.0,<7
 defusedxml>=0.7.1
 
 # Optional dependencies
-Pillow>=12.3.0,<13
+Pillow>=12.3.0,<14
 
 # Subgrids 3D preview (standalone ModernGL context; falls back to the 2D map)
 numpy>=1.26.0,<3
