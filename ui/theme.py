@@ -18,6 +18,8 @@ class TacticalTheme:
     CYAN_DIM = "#0891b2"
     ORANGE_PRIMARY = "#f59e0b"
     ORANGE_DIM = "#d97706"
+    TAB_SELECTED = "#92400e"
+    TAB_SELECTED_HOVER = "#b45309"
     TEXT_CYAN = "#a5f3fc"
     TEXT_GRAY = "#94a3b8"
     TEXT_WHITE = "#f1f5f9"

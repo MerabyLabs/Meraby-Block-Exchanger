@@ -16,6 +16,9 @@ import safe_xml
 from resource_paths import resource_path
 
 
+POWER_TYPES = {"BatteryBlock", "Reactor", "HydrogenEngine", "SolarPanel", "WindTurbine"}
+CONTROL_TYPES = {"Cockpit", "RemoteControl"}
+
 SEVERITY_INFO = "Info"
 SEVERITY_WARNING = "Warning"
 SEVERITY_ERROR = "Error"
@@ -692,6 +695,21 @@ class BlueprintAnalyticsEngine:
         keys = set(before.keys()) | set(after.keys())
         return {key: int(after.get(key, 0) - before.get(key, 0)) for key in keys}
 
+    @staticmethod
+    def _catalog_types(tokens: Iterable[str]) -> Set[str]:
+        """Object-builder types of the blocks the catalog can identify (names alone miss reactors)."""
+        from se_assets.compatibility import baseline_catalog
+        from se_assets.dlc_free import definitions_for_token
+
+        catalog = baseline_catalog()
+        types: Set[str] = set()
+        for token in tokens:
+            defs = definitions_for_token(token, catalog)
+            types.update(d.type_id for d in defs)
+            if not defs and "/" in token:
+                types.add(token.split("/", 1)[0])
+        return types
+
     def _run_health_audit(
         self,
         root: Optional[ET.Element],
@@ -704,10 +722,11 @@ class BlueprintAnalyticsEngine:
         subtype_keys = list(subtype_counts.keys())
         lowered = [s.lower() for s in subtype_keys]
 
-        has_control = any(
+        block_types = self._catalog_types(subtype_keys)
+        has_control = bool(block_types & CONTROL_TYPES) or any(
             key for key in lowered if "cockpit" in key or "controlseat" in key or "remotecontrol" in key
         )
-        has_power = any(
+        has_power = bool(block_types & POWER_TYPES) or any(
             key
             for key in lowered
             if "battery" in key

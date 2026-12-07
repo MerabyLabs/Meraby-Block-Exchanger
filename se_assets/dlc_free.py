@@ -77,6 +77,22 @@ class DlcReport:
         return lines
 
 
+    def leftover_lines(self, replaced: int, limit: int = 12) -> List[str]:
+        """Result of a DLC-free copy: what was replaced, then what still needs DLC in the copy."""
+        lines = [f"Replaced {replaced:,} DLC blocks with base-game versions."]
+        if not self.dlc_blocks:
+            lines.append("Nothing else needs DLC. This copy pastes without DLC.")
+            return lines
+        lines.append(f"{self.dlc_blocks:,} blocks still need DLC because the base game has no same-size version:")
+        lines.append("Needs: " + ", ".join(f"{name} ({count})" for name, count in self.by_dlc.most_common()))
+        remaining = self.replaceable + self.kept
+        for subtype, count in remaining.most_common(limit):
+            lines.append(f"  {subtype} x{count}")
+        if len(remaining) > limit:
+            lines.append(f"  ... and {len(remaining) - limit} more types")
+        return lines
+
+
 def scan_blueprint_dlc(
     bp_file: Path,
     catalog: CubeBlockCatalog,
@@ -103,7 +119,7 @@ def scan_blueprint_dlc(
     return report
 
 
-def _definitions_for_token(token: str, catalog: CubeBlockCatalog) -> List[BlockDefinition]:
+def definitions_for_token(token: str, catalog: CubeBlockCatalog) -> List[BlockDefinition]:
     if "/" in token:
         type_id, subtype = token.split("/", 1)
         hit = catalog.get_exact(type_id, subtype)
@@ -119,7 +135,7 @@ def dlc_counts(
     """DLC report from analytics block counts (subtype or Type/Subtype tokens)."""
     report = DlcReport(total_blocks=sum(int(n) for n in block_counts.values()))
     for token, count in block_counts.items():
-        defs = _definitions_for_token(token, catalog)
+        defs = definitions_for_token(token, catalog)
         if len(defs) != 1 or not defs[0].dlc:
             continue
         for name in defs[0].dlc:

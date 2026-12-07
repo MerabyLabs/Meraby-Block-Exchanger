@@ -144,7 +144,7 @@ def _pairs_into(known: Set[str], pairs: Mapping[str, str]) -> None:
 @lru_cache(maxsize=1)
 def known_vanilla_subtypes() -> frozenset:
     """
-    Built-in armor pairs plus other vanilla endpoints this tool already maps.
+    Subtypes the game defines: the SE1 catalog, plus every endpoint this tool maps.
 
     Profile and workshop ids are not included. A subtype in this set is never
     reported as a mod block.
@@ -167,6 +167,14 @@ def known_vanilla_subtypes() -> frozenset:
         blocks = payload.get("blocks", {})
         if isinstance(blocks, dict):
             known.update(str(key) for key in blocks.keys())
+
+    # Every block the SE1 catalog defines (base game and DLC) is a game block.
+    try:
+        from se_assets.compatibility import catalog_payload
+
+        known.update(str(d["subtype_id"]) for d in catalog_payload().get("definitions", []) if d.get("subtype_id"))
+    except (OSError, ValueError, KeyError):
+        pass
     return frozenset(known)
 
 

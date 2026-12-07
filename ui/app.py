@@ -1462,6 +1462,12 @@ class TacticalCommandCenter(ctk.CTk):
             self.toasts.toast("Server limits saved.", level="success")
 
         ctk.CTkButton(window, text="Save", command=save).grid(row=len(fields), column=1, padx=12, pady=(6, 12))
+        window.update_idletasks()
+        x = self.winfo_rootx() + max(0, (self.winfo_width() - window.winfo_reqwidth()) // 2)
+        y = self.winfo_rooty() + max(0, (self.winfo_height() - window.winfo_reqheight()) // 3)
+        window.geometry(f"+{x}+{y}")
+        window.lift()
+        window.focus_force()
         window.after(50, window.grab_set)
 
     def refresh_block_data(self) -> None:
@@ -1511,23 +1517,22 @@ class TacticalCommandCenter(ctk.CTk):
             return
 
         def worker():
-            from mappings.dlc_substitution import dlc_free_pairs
             from se_assets.compatibility import baseline_catalog
             from se_assets.dlc_free import scan_blueprint_dlc
 
             dest, scanned, converted = self.converter.make_dlc_free(bp.path)
-            report = scan_blueprint_dlc(dest / "bp.sbc", baseline_catalog(), dlc_free_pairs())
-            self._ui(lambda: self._show_dlc_leftovers(dest, report))
+            report = scan_blueprint_dlc(dest / "bp.sbc", baseline_catalog(), {})
+            self._ui(lambda: self._show_dlc_leftovers(dest, report, converted))
             return dest, scanned, converted
 
         self._start_named_conversion("Making a DLC-free copy…", worker)
 
-    def _show_dlc_leftovers(self, dest, report) -> None:
+    def _show_dlc_leftovers(self, dest, report, replaced: int) -> None:
         if self._closing or not report.dlc_blocks:
             return
         messagebox.showinfo(
             "Some blocks still need DLC",
-            f"{dest.name}\n\n" + "\n".join(report.summary_lines()),
+            f"{dest.name}\n\n" + "\n".join(report.leftover_lines(replaced)),
             parent=self,
         )
 
@@ -1771,6 +1776,12 @@ class TacticalCommandCenter(ctk.CTk):
             self.toasts.toast("Nothing to undo.", level="info")
             return
         last = self._undo_stack[-1]
+        if last.exists() and not messagebox.askyesno(
+            "Delete the converted copy?",
+            f"Delete '{last.name}'? This removes the copy permanently. The original blueprint is not changed.",
+            parent=self,
+        ):
+            return
         try:
             if last.exists() and last.is_dir():
                 import shutil

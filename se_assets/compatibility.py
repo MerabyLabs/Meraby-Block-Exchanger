@@ -45,7 +45,9 @@ def variant_groups() -> Dict[str, Tuple[str, ...]]:
 
 
 def reset_catalog_caches() -> None:
+    from blueprint_mod_warning import known_vanilla_subtypes
     catalog_payload.cache_clear()
+    known_vanilla_subtypes.cache_clear()
     baseline_catalog.cache_clear()
     variant_groups.cache_clear()
 

@@ -11,7 +11,7 @@
     "unified_python312": {
       "status": "PENDING",
       "evidence": [
-        "Local run 2026-12-06 on the merged MBX tree: 408 passed under xvfb; CI run pending"
+        "Local run 2026-12-06 on the merged MBX tree: 417 passed under xvfb; CI run pending"
       ]
     },
     "catalog_validation": {
@@ -22,7 +22,9 @@
     },
     "live_app_and_3d": {
       "status": "PENDING",
-      "evidence": []
+      "evidence": [
+        "2026-12-06 Windows live run on mer-main of 1478b47: all 9 GUI items ran without crash; 4 bugs found and fixed in the follow-up PR; Subgrids hierarchy not covered (no test ship had subgrids); SKP 3D view drew 803 of 966 blocks"
+      ]
     },
     "source_blueprint_hashes": {
       "status": "PENDING",
