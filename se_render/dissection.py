@@ -426,11 +426,9 @@ def selection_meta(record) -> dict:
 
 def explode_offset_for_mode(record, mode: str = DISSECT_PEEL) -> Vec3:
     key = (mode or DISSECT_PEEL).strip().lower()
-    if key == DISSECT_DECKS:
-        return tuple(getattr(record, "explode_decks", getattr(record, "explode_offset", (0.0, 0.0, 0.0))))
-    if key == DISSECT_RADIAL:
-        return tuple(getattr(record, "explode_radial", getattr(record, "explode_offset", (0.0, 0.0, 0.0))))
-    return tuple(getattr(record, "explode_peel", getattr(record, "explode_offset", (0.0, 0.0, 0.0))))
+    attr = {DISSECT_DECKS: "explode_decks", DISSECT_RADIAL: "explode_radial"}.get(key, "explode_peel")
+    x, y, z = getattr(record, attr, getattr(record, "explode_offset", (0.0, 0.0, 0.0)))
+    return (x, y, z)
 
 
 def _radial_station_count(span: int) -> int:
