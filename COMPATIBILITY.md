@@ -1,7 +1,6 @@
-# v4.0.0 compatibility and release status
+# v4.0.2 compatibility and release status
 
-This is an **unreleased candidate**, not a certified SE2 release. Publication is
-blocked by `release_acceptance.json` until the required live checks have evidence.
+v4.0.2 is the published Windows release. Native Space Engineers 2 export remains experimental; in-game acceptance is not certified. See [release_acceptance.json](release_acceptance.json) for the recorded scope and evidence.
 
 ## Space Engineers 1
 
