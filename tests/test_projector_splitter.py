@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 import safe_xml
 from subgrid_engine import ProjectorSplitter
-from test_grid_matrix_generator import generate_all_test_grids
+from tests.test_grid_matrix_generator import generate_all_test_grids
 
 
 class TestProjectorSplitter(unittest.TestCase):

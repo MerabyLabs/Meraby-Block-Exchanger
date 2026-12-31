@@ -27,7 +27,7 @@ Space Engineers Block Exchanger v2.0 (Meraby Labs) — A Python tool that scans 
 - Custom directory browser
 - Automatic backup creation
 - Meraby Labs branding (header logo 80px, subtitle, window icon, footer)
-- Multi-format logo support (PNG/JPEG auto-detection in convert_icon.py)
+- Multi-format logo support (PNG/JPEG auto-detection in tools/convert_icon.py)
 - No external dependencies (Python standard library only)
 - Comprehensive test suite (19 unit tests across 5 classes)
 
