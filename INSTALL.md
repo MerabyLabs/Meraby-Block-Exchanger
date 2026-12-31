@@ -1,11 +1,10 @@
 # Install Meraby Block Exchanger v4.0.2
 
-This v4 build is a **release candidate**. Read [COMPATIBILITY](COMPATIBILITY.md)
-before using experimental SE2 migration. Do not tag/publish until native acceptance passes.
+The published Windows release is v4.0.2. Read [COMPATIBILITY](COMPATIBILITY.md) before using experimental SE2 migration.
 
 ## Windows portable executable
 
-When a verified build is available, extract `Meraby_Block_Exchanger_v4.0.2_Portable.zip`
+From the [latest release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases/latest), extract `Meraby_Block_Exchanger_v4.0.2_Portable.zip`
 to a writable folder and run `Meraby_Block_Exchanger_v4.0.2.exe`. Python is not required
 for the executable. Never run an executable directly from inside its ZIP archive.
 
@@ -26,8 +25,8 @@ Python **3.11 and 3.12** are the validated release targets. Other Python version
 are not part of this release's acceptance matrix.
 
 ```powershell
-git clone https://github.com/MerabyLabs/SE-Block-Exchanger.git
-cd SE-Block-Exchanger
+git clone https://github.com/MerabyLabs/Meraby-Block-Exchanger.git
+cd Meraby-Block-Exchanger
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe gui_standalone.py

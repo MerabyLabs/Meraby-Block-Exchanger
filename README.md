@@ -1,152 +1,98 @@
-# Meraby Block Exchanger
+<p align="center">
+  <img src="logo.png" width="100" alt="Meraby Labs emblem">
+</p>
 
-## Offline blueprint toolkit
+<h1 align="center">Meraby Block Exchanger</h1>
 
-**Version 4.0.2 (released 2026-12-07) · A Meraby Labs product. Proprietary software. Free for personal, non-commercial use. A paid commercial license is not currently for sale.**
+<p align="center"><strong>Blueprint editing, ship analysis and block conversion for Space Engineers.</strong></p>
 
-[![CI](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/ci.yml)
-[![Release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml/badge.svg)](https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/workflows/release.yml)
+<p align="center">
+  <a href="https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases/latest"><img alt="Download latest Windows release" src="https://img.shields.io/badge/Download-Windows-2563EB?style=for-the-badge"></a>
+  <a href="https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MerabyLabs/Meraby-Block-Exchanger?style=for-the-badge"></a>
+</p>
 
-Meraby Block Exchanger (MBX) is a Windows desktop and command-line toolkit for local Space Engineers blueprint files (`bp.sbc`).
-
-It converts blocks (light ↔ heavy armor, DLC → vanilla, weapons, Prototech), checks every swap against the Space Engineers 1 block catalog before writing, inspects programmable-block scripts, splits projector subgrids, rescales armor grids, audits PCU, mass and components, and shows the ship in a 3D subgrid view. The GUI **always writes a new copy** and never replaces an existing folder; the original ship is not changed. The CLI overwrites in place unless you pass `-o` or `--dry-run`.
-
-Not affiliated with or endorsed by Keen Software House. Space Engineers is a trademark of Keen Software House.
-
----
-
-## License at a Glance
-
-| Use case | Allowed? |
-|---|---|
-| Personal use on your own blueprints | Yes, free |
-| Use in private community servers (non-revenue) | Yes, free |
-| Streaming / video content where MBX is a minor incidental tool | Yes, free |
-| Commercial deployment, paid services, enterprise rollout | **Requires commercial license** |
-| Bundling MBX into a paid product or paid mod pack | **Requires commercial license** |
-| Redistributing the binaries or source | **No** |
-| Forking and publishing modified versions | **No** |
-| Repackaging or mirroring releases | **No** |
-
-Full terms: see [LICENSE](LICENSE). For commercial licensing inquiries email legal@merabylabs.com. Forks and pull requests are not solicited.
+<p align="center">Windows 10/11 · Portable · Offline · Free for personal, non-commercial use</p>
 
 ---
 
-## Download
+## Make more of the ships you already built
 
-Builds are published only at <https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases>. The current build is **v4.0.2**. What was verified before release is recorded in the [acceptance manifest](release_acceptance.json); native Space Engineers 2 export is experimental.
+Meraby Block Exchanger (MBX) is a desktop utility for Space Engineers 1 blueprints (`bp.sbc`). Convert armor, replace DLC blocks with compatible base-game equivalents, inspect subgrids and calculate material costs before you build or paste a ship.
 
-Each release ships:
+The desktop app writes a **new blueprint copy**, leaving your original untouched. MBX checks block identities and footprints against the game catalog and reports unsupported swaps rather than guessing.
 
-- `Meraby_Block_Exchanger_v<version>.exe` — Windows portable app (no installer)
-- `Meraby_Block_Exchanger_v<version>_Portable.zip` — the same app with a file-hash manifest
-- SHA-256 checksums for both
+| Tool | What you can do |
+| --- | --- |
+| **Armor conversion** | Swap compatible light and heavy armor, or select individual blocks. |
+| **DLC-free copies** | Replace supported DLC blocks with same-footprint base-game equivalents. See which DLC requirements remain. |
+| **Survival planning** | Inspect PCU, mass, components, ingots and estimated ore; check server block and PCU limits. |
+| **3D blueprint viewer** | Inspect ships, stations and mechanical subgrids, isolate sections and navigate the model. A 2D view is available when accelerated 3D is unavailable. |
+| **Programmable Block Doctor** | Inspect common C# script issues before returning to the game. Static checks are advisory, not a game compiler. |
+| **Projector and grid tools** | Split mechanical subgrids for projectors and rescale supported single armor grids. |
 
-Do not trust copies obtained from any other source. See [INSTALL](INSTALL.md) for setup, shortcuts and troubleshooting.
+## Download & get started
 
----
+1. Open the [latest Windows release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases/latest).
+2. Download the portable executable or portable ZIP and verify its SHA-256 using the included checksum file. Extract the ZIP before launching. Choose the EXE or Portable ZIP, not the GitHub-generated Source code archives. No Python installation is required for the executable.
+3. Launch MBX and select your local blueprint folder (normally `%APPDATA%\SpaceEngineers\Blueprints\local`).
+4. Select a blueprint, preview a conversion or inspect its analytics, and save a new copy.
 
-## What the program does
+[Installation guide](INSTALL.md) · [Release notes](RELEASE_NOTES.md) · [Compatibility and limits](COMPATIBILITY.md)
 
-### Convert a ship
+## Built for Space Engineers builders
 
-- Pick a blueprint on the left. The Convert button states how many blocks will change.
-- Every swap is checked against the SE1 block catalog: same footprint, a public block, and a known TypeId and subtype, including blocks whose subtype is empty (the default gatling gun, rocket launcher and turrets). A swap that would make the game drop or overlap a block is not offered.
-- Built-in categories after that check (SE1 1.211 catalog): **armor** 116 light ↔ heavy pairs, **DLC → vanilla** 178 pairs, **weapons** 1, opt-in **Prototech** 1. The thruster and functional "upgrades" change footprint, so none of them is registered.
-- **Convert** writes a new folder next to the original and refuses to replace a folder that already exists. **Undo last copy** removes that copy only if you have not changed it since.
-- After converting, MBX lists blocks it left alone: mod or unknown blocks the game may hide without their mods, and tool pairs skipped because the counterpart has another footprint.
+- **Survival engineers:** plan materials and server limits before committing resources.
+- **Creative builders:** change armor weight, inspect large builds and prepare DLC-free variants.
+- **Workshop creators:** assess required DLC and mod blocks before sharing a blueprint.
+- **Mechanical builders:** inspect rotor and piston subgrids, or prepare separate projector blueprints.
 
-### New in 4.0.0
+### Compatibility
 
-- Every swap is checked against the real SE1 1.211 block catalog, so a conversion can no longer write a block the game deletes or one that overlaps its neighbours.
-- **Tools → Make DLC-free copy** swaps 178 DLC blocks for same-size base-game versions in one click and lists anything that still needs a DLC.
-- Costs come from the game's own recipes, scaled by your world's assembler efficiency; **Server limits** flags a ship over your server's PCU or block limit.
-- A 3D view with rotor and piston subgrids, and a left panel that fits at 125% and 150% Windows display scaling.
-- **Tools → Refresh block data from game** re-reads your install after a game update.
-- Space Engineers 2: experimental native export for single armor grids; whole ships go through Keen's Grid Exporter.
+The current release is **v4.0.2**, with a Space Engineers 1.211 catalog baseline. Use **Tools → Refresh block data from game** after a game update. MBX only offers validated swaps; unknown/modded blocks and unsupported conversions are reported, and resource estimates depend on catalog coverage. Accelerated 3D requires an OpenGL 3.3-capable driver.
 
-### Center tabs
+**Space Engineers 2:** native export is experimental and limited to supported single armor grids. In-game open/save/reopen is not verified for the current SE2 build. For whole ships, use Keen's Grid Exporter. See [compatibility](COMPATIBILITY.md) and the [release acceptance evidence](release_acceptance.json).
 
-| Tab | What it shows |
-|---|---|
-| **Overview** | Block totals, conversion readiness, file location |
-| **Preview** | Live before/after of the current mapping and direction |
-| **XML** | Blueprint XML (truncated if huge) |
-| **Analytics** | PCU, mass and components from the catalog; ingots from the game's own recipes at your world's assembler efficiency; ore estimates. Flags blocks that need DLC (with a one-click DLC-free copy) and blueprints over your server's PCU or block limit (**Server limits…**). Fix actions write a new copy |
-| **Subgrids** | 3D view of every grid with orbit, zoom, isolate, dissection, shell and reset; falls back to a 2D map without OpenGL |
-| **SE2** | Experimental native Space Engineers 2 export for single armor grids. For whole ships use Keen's Grid Exporter mod (Help → Move a whole ship to SE2); see [COMPATIBILITY](COMPATIBILITY.md) |
+<details>
+<summary>Advanced features and command-line usage</summary>
 
-### Tools menu
+### Desktop tools
 
-- **Make DLC-free copy** — every DLC block with a same-size base-game variant (from the game's own block variant groups) is swapped, so players without the DLC can paste the ship. Blocks without one stay and are listed
-- **Refresh block data from game** — after a game update, re-reads block IDs, sizes, costs, recipes and variant groups from your install. MBX warns when your game has blocks its data does not list
-- **Selective block exchange** — choose individual swaps instead of a whole category
-- **PB Doctor** — static checks for programmable-block C#: forbidden namespaces, `using` directives (not allowed in a PB script), missing `Main`, brace balance. Comments and strings are ignored. It is advice, not the game's compiler
-- **Split into projector subgrids**
-- **Survival Sanity** (Prototech → vanilla) and **Upgrade to Prototech** — apply the catalog-safe pairs and report the rest
-- **Harden armor around cores** and **Lightweight outer hull**
-- **Rescale large ↔ small** — single armor grids only; block coordinates are kept and every block must have a same-shape counterpart
+- Overview, live before/after preview, XML, analytics, subgrids and experimental SE2 export.
+- Selective block exchange, catalog-safe armor, DLC, weapon and opt-in Prototech mappings; Survival Sanity, armor hardening and outer-hull lightening.
+- The SE1 1.211 baseline has 116 armor pairs, 178 DLC pairs, one weapon pair and one opt-in Prototech pair. Incompatible footprint-changing swaps are not offered.
+- **Make DLC-free copy** lists supported substitutions and any requirements that remain.
+- Blueprint conversion stages a new folder and publishes by rename; existing destination folders are refused. Undo removes only an unchanged copy created by MBX.
+- Profiles and settings remain in `%APPDATA%\SEBlockExchanger`.
 
-### Profiles and settings
+### CLI
 
-Files in `profiles/` load on startup (WeaponCore, Assertive Armaments, Build Vision). Settings and profile edits stay in `%APPDATA%\SEBlockExchanger`; that folder name and the `.sebx-profile` extension are unchanged so existing installs keep their data.
-
----
-
-## Command line
+From a source checkout with Python 3.11 or 3.12 and dependencies installed:
 
 ```powershell
-python se_armor_replacer.py path\to\blueprint
-python se_armor_replacer.py path\to\bp.sbc --reverse
 python se_armor_replacer.py path\to\bp.sbc --dry-run
 python se_armor_replacer.py path\to\bp.sbc -o path\to\out.sbc
-python se_armor_replacer.py path\to\bp.sbc --categories armor,dlc_substitution
-python se_armor_replacer.py path\to\blueprint --dlc-free -o path\to\out.sbc
+python se_armor_replacer.py path\to\bp.sbc --reverse -o path\to\out.sbc
+python se_armor_replacer.py path\to\bp.sbc --categories armor,dlc_substitution -o path\to\out.sbc
+python se_armor_replacer.py path\to\bp.sbc --dlc-free -o path\to\out.sbc
 python se_armor_replacer.py path\to\blueprint --report --pcu-limit 50000 --assembler-efficiency 3
 python se_armor_replacer.py --list-categories
 python se_armor_replacer.py path\to\blueprint --stage-for-spawn path\to\QA_folder
 ```
 
-- Default CLI conversion is light → heavy armor, **in place**, with a `.sbc.backup` unless `--no-backup`. Use `--dry-run` first.
-- After a write, a leftover `bp.sbcB5` binary cache is removed. If it stays locked, the command fails instead of leaving a stale cache the game would load.
-- `--dlc-free` uses only the DLC → vanilla swaps and prints the DLC blocks left afterwards.
-- `--report` prints the bill of materials, DLC needs and limit checks without writing; it exits 3 when a limit is exceeded.
-- `--stage-for-spawn` copies the folder and deletes `bp.sbcB5` without changing blocks. Exit code 2 means non-vanilla subtypes are present.
+**Important:** unlike the desktop app, the CLI's default is an in-place light-to-heavy armor conversion, with a backup unless `--no-backup` is specified. Use `--dry-run` or an explicit output path first. See the [installation guide](INSTALL.md) for source setup and diagnostics. A stale locked binary blueprint cache is reported as an error rather than silently left behind. A report exits 3 if a limit is exceeded. The stage-for-spawn command copies a folder without changing blocks, removes the stale binary cache in that copy, and exits 2 if non-vanilla subtypes are present.
 
----
+</details>
 
-## Run from source
+## Support & feedback
 
-Requires **Windows 10/11** and **Python 3.11 or 3.12**.
+Have a reproducible bug or a missing block mapping? [Open an issue](https://github.com/MerabyLabs/Meraby-Block-Exchanger/issues) with your game version, MBX version and the relevant steps. For security issues, contact Meraby Labs privately.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe gui_standalone.py
-```
+[Product website](https://merabylabs.com/products/meraby-block-exchanger) · [Meraby Labs support](https://merabylabs.com/support)
 
-Keyboard: `Ctrl+O` browse, `Ctrl+R` convert, `Ctrl+Z` undo, `F5` refresh.
+## License
 
-### Validation
+Proprietary software, free for personal, non-commercial use under the [EULA](LICENSE). Public source access does not make MBX open source. Redistribution, repackaging and commercial use are not authorized by the personal license. A commercial license is not currently for sale; inquiries may be sent to legal@merabylabs.com. Forks and pull requests are not solicited.
 
-```powershell
-python tools/check_runtime.py
-python -m pytest -q
-python tools/check_package.py
-```
+Meraby Block Exchanger is an independent Meraby Labs product. Space Engineers is a trademark of Keen Software House. Not affiliated with or endorsed by Keen Software House.
 
-`tools/build_se1_catalog.py <SpaceEngineers install>` re-exports `data/se1_catalog.json` (identifiers, footprints, PCU and component counts only) from an installed game.
-
----
-
-## How files are written
-
-Conversions are staged in a temporary folder and published with one rename, so an interrupted run leaves no half-written `bp.sbc`. XML is parsed with `defusedxml`. Report security issues privately to Meraby Labs (do not open a public issue for vulnerabilities).
-
----
-
-## Trademarks and ownership
-
-"Meraby Labs", the Meraby Labs logo, and "Meraby Block Exchanger" are trademarks of Meraby Labs. All other trademarks are the property of their respective owners.
-
-© 2025-2026 Meraby Labs. All Rights Reserved. See [LICENSE](LICENSE) for full terms.
+© 2025–2026 Meraby Labs. All rights reserved.
