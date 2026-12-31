@@ -8,6 +8,7 @@ overwrites the source folder under Blueprints/local.
 from __future__ import annotations
 
 import hashlib
+import logging
 import shutil
 import stat
 import tempfile
@@ -28,6 +29,7 @@ from se_render.scene_graph import BlockInstance, _blocks_in_grid, _iter_cube_gri
 
 
 Identity = Tuple[str, Tuple[int, int, int], str]
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -438,6 +440,7 @@ def _commit_confirmed_overwrite(tree: ET.ElementTree, bp_file: Path, original_sh
     staged = recovery / "edited.xml"
     held = recovery / "original-cache.B5"
     committed = False
+    primary_failure = False
     try:
         # Serialization/disk-space errors happen before the original cache
         # can be removed, and a successful staging stays on the same volume.
@@ -462,6 +465,7 @@ def _commit_confirmed_overwrite(tree: ET.ElementTree, bp_file: Path, original_sh
         staged.replace(bp_file)
         committed = True
     except BaseException:
+        primary_failure = True
         if held.exists():
             try:
                 if _file_digest(bp_file) != original_sha:
@@ -476,11 +480,24 @@ def _commit_confirmed_overwrite(tree: ET.ElementTree, bp_file: Path, original_sh
     finally:
         # Delete held cache only after the new XML was published. On an
         # unresolvable rollback, keep the exact original bytes separately.
-        staged.unlink(missing_ok=True)
-        if committed:
-            held.unlink(missing_ok=True)
-        if not held.exists():
-            recovery.rmdir()
+        try:
+            staged.unlink(missing_ok=True)
+            if committed:
+                held.unlink(missing_ok=True)
+            if not held.exists():
+                recovery.rmdir()
+        except OSError as cleanup_error:
+            # Publication is the success boundary. A later housekeeping
+            # failure must not invite a caller to repeat an applied edit,
+            # or mask a pre-commit failure/failed rollback. Retain the
+            # exact directory and report its path for separate cleanup.
+            logger.warning(
+                "Blueprint overwrite %s; cleanup pending at %s (%s)",
+                "committed" if committed else "failed",
+                recovery, cleanup_error,
+            )
+            if not committed and not primary_failure:
+                raise
 
 
 def save_blueprint_as(

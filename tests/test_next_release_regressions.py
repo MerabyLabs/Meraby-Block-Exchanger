@@ -286,3 +286,42 @@ def test_native_windows_cache_lock_preserves_original(tmp_path):
     finally:
         assert kernel.CloseHandle(handle)
     assert digest(source / "bp.sbc") == original and cache.read_bytes() == b"native lock cache"
+
+def test_committed_overwrite_cleanup_failure_does_not_report_edit_failure(tmp_path, monkeypatch, caplog):
+    source = ship(tmp_path)
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"original cache")
+    original = digest(source / "bp.sbc")
+    rmdir = Path.rmdir
+    def denied_cleanup(path):
+        if path.name.startswith(".mbx-overwrite-"):
+            raise PermissionError("simulated post-commit cleanup lock")
+        return rmdir(path)
+    monkeypatch.setattr(Path, "rmdir", denied_cleanup)
+    assert save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True) == source
+    assert digest(source / "bp.sbc") != original and not cache.exists()
+    pending = list(source.glob(".mbx-overwrite-*"))
+    assert len(pending) == 1
+    assert "cleanup pending" in caplog.text.lower() and str(pending[0]) in caplog.text
+
+
+def test_precommit_failure_remains_primary_if_cleanup_also_fails(tmp_path, monkeypatch, caplog):
+    source = ship(tmp_path)
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"original cache")
+    original = digest(source / "bp.sbc")
+    def disk_full(*args, **kwargs):
+        raise OSError("primary disk full")
+    monkeypatch.setattr(safe_xml, "safe_write", disk_full)
+    rmdir = Path.rmdir
+    def denied_cleanup(path):
+        if path.name.startswith(".mbx-overwrite-"):
+            raise PermissionError("secondary cleanup lock")
+        return rmdir(path)
+    monkeypatch.setattr(Path, "rmdir", denied_cleanup)
+    with pytest.raises(OSError, match="primary disk full"):
+        save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
+    assert digest(source / "bp.sbc") == original and cache.read_bytes() == b"original cache"
+    pending = list(source.glob(".mbx-overwrite-*"))
+    assert len(pending) == 1
+    assert "cleanup pending" in caplog.text.lower() and str(pending[0]) in caplog.text

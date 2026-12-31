@@ -13,13 +13,14 @@
     "unified_python312": {
       "status": "PASS",
       "evidence": [
-        "2026-12-30 corrected v4.1.0 Windows Python 3.12.16 candidate: 471 passed in 27.12s; full suite including UI automation and actual Windows cache-sharing denial. Current-base matrix still required."
+        "2026-12-30 final v4.1.0 Windows Python 3.12.16 candidate: 473 passed in 30.18s; full suite including actual UI automation, Windows no-delete-share cache lock, and postcommit/precommit cleanup regression. Current-base matrix still required."
       ]
     },
     "catalog_validation": {
       "status": "PASS",
       "evidence": [
-        "2026-12-30 corrected candidate tools/check_runtime.py: 82 compiled files, 1576 SE1 definitions, valid mappings armor 116, DLC 178, Prototech 1, weapons 1. Ruff PASS; mypy 31 source files PASS. The reactor-search regression verifies all eight catalog reactor subtype IDs."
+        "2026-12-30 corrected candidate tools/check_runtime.py: 82 compiled files, 1576 SE1 definitions, valid mappings armor 116, DLC 178, Prototech 1, weapons 1. Ruff PASS; mypy 31 source files PASS. The reactor-search regression verifies all eight catalog reactor subtype IDs.",
+        "Catalog, mypy and runtime validation above are from preceding candidate 6b74bb2; final change is narrow overwrite cleanup handling and regression. Exact current-base gate remains required."
       ]
     },
     "live_app_and_3d": {
@@ -31,13 +32,15 @@
     "source_blueprint_hashes": {
       "status": "PASS",
       "evidence": [
-        "Corrected candidate full suite preserves disposable fixtures and fingerprints. Native review's cache-loss, nonobject record and documented reactor-search failures reproduced: 6 cases failed before correction, focused 27/27 pass afterward. Confirmed overwrite staging failure preserves both original XML and cache; failed final publication restores exact original binary, and recreated cache is preserved with old binary retained separately. Native Windows no-delete-sharing test proves lock refusal. No live blueprint modified."
+        "Corrected candidate full suite preserves disposable fixtures and fingerprints. Native review's cache-loss, nonobject record and documented reactor-search failures reproduced: 6 cases failed before correction, focused 27/27 pass afterward. Confirmed overwrite staging failure preserves both original XML and cache; failed final publication restores exact original binary, and recreated cache is preserved with old binary retained separately. Native Windows no-delete-sharing test proves lock refusal. No live blueprint modified.",
+        "Final narrow cleanup review: 2/2 targeted cases failed before correction, 2/2 passed in 0.53s afterward. Postcommit cleanup denial retains the exact pending directory with a warning and reports edit success; precommit disk-full remains primary rather than masked by secondary cleanup denial. Ruff PASS and full suite 473 PASS."
       ]
     },
     "clean_windows_package": {
       "status": "PENDING",
       "evidence": [
-        "2026-12-30 corrected candidate tools/check_package.py: source archive manifest checksums, extracted imports, bundled shaders and catalog passed on Windows 3.12. Frozen Windows executable self-test still pending."
+        "2026-12-30 corrected candidate tools/check_package.py: source archive manifest checksums, extracted imports, bundled shaders and catalog passed on Windows 3.12. Frozen Windows executable self-test still pending.",
+        "Clean portable source archive check above is from preceding candidate 6b74bb2; exact final package/frozen CI remains required."
       ]
     },
     "se2_single_grid_open_save_reopen": {
