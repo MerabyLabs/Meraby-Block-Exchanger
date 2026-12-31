@@ -38,19 +38,20 @@ def stage_blueprint_for_spawn(source: Path, dest: Path) -> Tuple[Path, str, bool
     bp_file = source_dir / "bp.sbc"
     if not bp_file.is_file():
         raise FileNotFoundError(f"No bp.sbc found in: {source_dir}")
-    if dest.exists():
-        shutil.rmtree(dest)
-    shutil.copytree(source_dir, dest)
-    removed = False
-    binary_bp_file = dest / "bp.sbcB5"
-    if binary_bp_file.exists():
-        try:
+    safe_xml.validate_new_copy_destination(source_dir, dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="mbx-spawn-", dir=dest.parent) as temporary:
+        staged = Path(temporary) / "blueprint"
+        shutil.copytree(source_dir, staged)
+        removed = False
+        binary_bp_file = staged / "bp.sbcB5"
+        if binary_bp_file.exists():
             remove_blueprint_binary_cache(binary_bp_file)
-        except BinaryCacheError:
-            shutil.rmtree(dest, ignore_errors=True)
-            raise
-        removed = True
-    return dest, warning_for_blueprint_file(dest / "bp.sbc"), removed
+            removed = True
+        warning = warning_for_blueprint_file(staged / "bp.sbc")
+        safe_xml.validate_new_copy_destination(source_dir, dest)
+        safe_xml.publish_new_directory(staged, dest)
+    return dest, warning, removed
 
 
 def copy_blueprint_folder(source_dir: Path, dest_dir: Path, identity: Optional[str] = None) -> Path:
@@ -64,8 +65,7 @@ def copy_blueprint_folder(source_dir: Path, dest_dir: Path, identity: Optional[s
     bp_file = source_dir / "bp.sbc"
     if not bp_file.is_file():
         raise FileNotFoundError(f"No bp.sbc found in: {source_dir}")
-    if dest_dir.exists():
-        shutil.rmtree(dest_dir)
+    safe_xml.validate_new_copy_destination(source_dir, dest_dir)
     shutil.copytree(source_dir, dest_dir)
     binary_bp_file = dest_dir / "bp.sbcB5"
     if binary_bp_file.exists():
@@ -305,7 +305,7 @@ class BlueprintConverter:
             fingerprint = self._output_fingerprint(stage.resolve())
             if destination.exists():
                 raise FileExistsError(f"Converted copy already exists: {destination}")
-            stage.rename(destination)
+            safe_xml.publish_new_directory(stage, destination)
         self._owned_outputs[destination] = fingerprint
         self._history.append(destination)
         return result

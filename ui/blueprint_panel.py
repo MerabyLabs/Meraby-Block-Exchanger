@@ -1,5 +1,8 @@
 """Left panel with searchable blueprint card list."""
 
+import re
+import shlex
+
 import customtkinter as ctk
 from typing import List, Optional, Callable, Sequence
 from ui.labels import label_wraplength, library_empty_copy
@@ -15,10 +18,47 @@ def highlight_cards_by_visible_index(cards, selected_indices) -> None:
 
 
 def blueprint_matches_search(bp, search: str) -> bool:
-    query = (search or "").lower()
+    query = (search or "").strip()
     if not query:
         return True
-    return query in (bp.name or "").lower() or query in (bp.display_name or "").lower()
+    names = (str(bp.name or "").casefold(), str(bp.display_name or "").casefold())
+    # Preserve the existing unstructured name search; structured predicates
+    # are ANDed and operate on already-scanned data without reopening XML.
+    fields = ("block", "grid", "category", "minblocks", "maxblocks")
+    if not re.search(r"(?i)(?:^|\s)(?:" + "|".join(fields) + r"):", query):
+        return any(query.casefold() in name for name in names)
+    try:
+        tokens = shlex.split(query)
+    except ValueError:
+        return False  # unfinished quote while typing
+    free = []
+    for token in tokens:
+        field, sep, value = token.partition(":")
+        field, value = field.casefold(), value.casefold()
+        if not sep or field not in fields:
+            free.append(token)
+            continue
+        if not value:
+            return False
+        if field == "block":
+            if not any(value in key.casefold() and qty > 0
+                       for key, qty in getattr(bp, "subtype_counts", {}).items()):
+                return False
+        elif field == "grid":
+            if value != str(getattr(bp, "grid_size", "")).casefold():
+                return False
+        elif field == "category":
+            if not any(value == key.casefold() and qty > 0
+                       for key, qty in getattr(bp, "category_counts", {}).items()):
+                return False
+        else:
+            if not re.fullmatch(r"[0-9]{1,12}", value):
+                return False
+            minimum = int(value)
+            count = int(getattr(bp, "block_count", 0))
+            if (field == "minblocks" and count < minimum) or (field == "maxblocks" and count > minimum):
+                return False
+    return all(any(word.casefold() in name for name in names) for word in free)
 
 
 def search_pack_order(cards, blueprints, search: str) -> List:
@@ -139,7 +179,7 @@ class BlueprintPanel(ctk.CTkFrame):
         self._search_entry = ctk.CTkEntry(
             search_frame,
             textvariable=self.search_var,
-            placeholder_text="Search by name",
+            placeholder_text="Name or block:reactor",
             font=TacticalTheme.FONT_NORMAL,
             text_color=TacticalTheme.TEXT_WHITE,
             fg_color=TacticalTheme.BG_DARK,
@@ -149,6 +189,12 @@ class BlueprintPanel(ctk.CTkFrame):
             corner_radius=8,
         )
         self._search_entry.pack(fill="x")
+        ctk.CTkLabel(
+            search_frame,
+            text="Filters: block: · grid: · category: · minblocks: · maxblocks:",
+            wraplength=250, justify="left", font=TacticalTheme.FONT_SMALL,
+            text_color=TacticalTheme.TEXT_GRAY,
+        ).pack(anchor="w", pady=(2, 0))
 
         self._scroll_frame = ctk.CTkScrollableFrame(
             self,

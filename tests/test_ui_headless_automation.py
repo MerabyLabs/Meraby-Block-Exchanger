@@ -60,6 +60,20 @@ class TestUIHeadlessAutomation(unittest.TestCase):
                 app.update()
                 self.assertIsNone(app.blueprint_panel._empty_frame)
 
+                # The actual library entry and toolbar button reach the new
+                # features, not just standalone helpers.
+                app.blueprint_panel.search_var.set("grid:large minblocks:1")
+                app.update()
+                visible = app.blueprint_panel._get_visible_blueprints()
+                self.assertIn(battleship, visible)
+                self.assertTrue(all(bp.grid_size == "Large" for bp in visible))
+                app.blueprint_panel.search_var.set("")
+                bom = self.temp_dir / "gui-bom.csv"
+                with patch("ui.app.filedialog.asksaveasfilename", return_value=str(bom)):
+                    app.preview_panel._bom_btn.invoke()
+                self.assertIn("Components", bom.read_text(encoding="utf-8"))
+                self.assertIn(battleship.name, bom.read_text(encoding="utf-8"))
+
                 panel = SelectiveExchangePanel(app)
                 panel.load_blueprint(battleship)
                 app.update()

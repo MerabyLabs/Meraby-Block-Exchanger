@@ -112,6 +112,7 @@ class PreviewPanel(ctk.CTkFrame):
         on_validate_se2=None,
         on_toast=None,
         on_edit_limits=None,
+        on_export_bom=None,
         **kwargs,
     ):
         super().__init__(
@@ -125,6 +126,7 @@ class PreviewPanel(ctk.CTkFrame):
         self._on_run_preview = on_run_preview
         self._on_export_csv = on_export_csv
         self._on_export_txt = on_export_txt
+        self._on_export_bom = on_export_bom
         self._on_apply_fix = on_apply_fix
         self._on_edit_limits = on_edit_limits
         self._on_vanillafy = on_vanillafy
@@ -683,6 +685,16 @@ class PreviewPanel(ctk.CTkFrame):
             command=lambda: self._on_edit_limits() if self._on_edit_limits else None,
         ).pack(side="left", padx=3)
 
+        bom_row = ctk.CTkFrame(self.tab_analytics, fg_color="transparent")
+        bom_row.pack(fill="x", padx=8, pady=(0, 4))
+        self._bom_btn = ctk.CTkButton(
+            bom_row, text="Export original build BOM (CSV)", height=28,
+            font=TacticalTheme.FONT_SMALL, fg_color="transparent", border_width=1,
+            border_color=TacticalTheme.CYAN_PRIMARY, text_color=TacticalTheme.CYAN_PRIMARY,
+            hover_color=TacticalTheme.BG_MEDIUM,
+            command=lambda: self._on_export_bom() if self._on_export_bom else None,
+        )
+        self._bom_btn.pack(side="left", padx=3)
         metrics = ctk.CTkFrame(
             self.tab_analytics,
             fg_color=TacticalTheme.BG_GLASS,

@@ -311,13 +311,17 @@ class BlueprintDocumentCache:
         generation: int = 0,
         cancel: Optional[Callable[[], bool]] = None,
     ) -> BlueprintDocument:
-        hit = self.get(path)
-        if hit is not None:
-            return hit
         if token is not None:
             token.raise_if_stale(generation)
         if cancel is not None and cancel():
             raise CancelledError()
+        hit = self.get(path)
+        if hit is not None:
+            if token is not None:
+                token.raise_if_stale(generation)
+            if cancel is not None and cancel():
+                raise CancelledError()
+            return hit
         doc = BlueprintDocument.load(path, token=token, generation=generation)
         if token is not None:
             token.raise_if_stale(generation)

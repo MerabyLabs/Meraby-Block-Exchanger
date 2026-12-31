@@ -25,7 +25,8 @@ The desktop app writes a **new blueprint copy**, leaving your original untouched
 | --- | --- |
 | **Armor conversion** | Swap compatible light and heavy armor, or select individual blocks. |
 | **DLC-free copies** | Replace supported DLC blocks with same-footprint base-game equivalents. See which DLC requirements remain. |
-| **Survival planning** | Inspect PCU, mass, components, ingots and estimated ore; check server block and PCU limits. |
+| **Survival planning** | Inspect PCU, mass, components, ingots and estimated ore; check server block and PCU limits. In v4.1.0, export the original build's material list as CSV without applying a conversion. |
+| **Blueprint library filters (v4.1.0)** | Find ships using combined name, block subtype, grid size, category and block-count filters; e.g. `grid:large block:reactor minblocks:100`. |
 | **3D blueprint viewer** | Inspect ships, stations and mechanical subgrids, isolate sections and navigate the model. A 2D view is available when accelerated 3D is unavailable. |
 | **Programmable Block Doctor** | Inspect common C# script issues before returning to the game. Static checks are advisory, not a game compiler. |
 | **Projector and grid tools** | Split mechanical subgrids for projectors and rescale supported single armor grids. |
@@ -48,7 +49,7 @@ The desktop app writes a **new blueprint copy**, leaving your original untouched
 
 ### Compatibility
 
-The current release is **v4.0.2**, with a Space Engineers 1.211 catalog baseline. Use **Tools → Refresh block data from game** after a game update. MBX only offers validated swaps; unknown/modded blocks and unsupported conversions are reported, and resource estimates depend on catalog coverage. Accelerated 3D requires an OpenGL 3.3-capable driver.
+The v4 line uses a Space Engineers 1.211 catalog baseline. Check the latest release link above for the published version. Use **Tools → Refresh block data from game** after a game update. MBX only offers validated swaps; unknown/modded blocks and unsupported conversions are reported, and resource estimates depend on catalog coverage. Accelerated 3D requires an OpenGL 3.3-capable driver.
 
 **Space Engineers 2:** native export is experimental and limited to supported single armor grids. In-game open/save/reopen is not verified for the current SE2 build. For whole ships, use Keen's Grid Exporter. See [compatibility](COMPATIBILITY.md) and the [release acceptance evidence](release_acceptance.json).
 
