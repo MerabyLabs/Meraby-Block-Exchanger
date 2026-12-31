@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for SkinPaletteEngine (Armor textures & HSV Color Conversion).
 """
 
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 import safe_xml
 from mappings.skin_palette_engine import SkinPaletteEngine
-from test_grid_matrix_generator import generate_all_test_grids
+from tests.test_grid_matrix_generator import generate_all_test_grids
 
 
 class TestSkinPaletteEngine(unittest.TestCase):

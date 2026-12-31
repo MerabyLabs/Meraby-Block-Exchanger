@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for 2D / 2.5D Ship Blueprint Canvas & Voxel Matrix.
 """
 
@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from ui.widgets.ship_canvas import ShipCanvas
 from subgrid_engine import GridMatrixVisualizer
-from test_grid_matrix_generator import generate_all_test_grids
+from tests.test_grid_matrix_generator import generate_all_test_grids
 import tempfile
 import shutil
 

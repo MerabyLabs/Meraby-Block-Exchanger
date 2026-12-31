@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for Granular Selective Block Exchanging & Custom Rule Overrides.
 """
 
@@ -10,7 +10,7 @@ from pathlib import Path
 from blueprint_converter import BlueprintConverter
 from blueprint_scanner import BlueprintScanner
 import safe_xml
-from test_grid_matrix_generator import generate_all_test_grids
+from tests.test_grid_matrix_generator import generate_all_test_grids
 
 
 class TestSelectiveBlockExchanging(unittest.TestCase):

@@ -15,7 +15,7 @@ if os.path.exists(tk_dir):
     os.environ["TK_LIBRARY"] = tk_dir
 
 from blueprint_scanner import BlueprintScanner
-from test_grid_matrix_generator import generate_all_test_grids
+from tests.test_grid_matrix_generator import generate_all_test_grids
 from ui.app import TacticalCommandCenter
 
 
