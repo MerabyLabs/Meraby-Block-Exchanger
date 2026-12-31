@@ -87,12 +87,13 @@ def generate_icon():
 
     # Save as multi-size ICO
     icon_sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
-    icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app_icon.ico')
+    repository_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    icon_path = os.path.join(repository_root, 'app_icon.ico')
     img.save(icon_path, format='ICO', sizes=icon_sizes)
     print(f"Icon saved to: {icon_path}")
 
     # Also save as PNG for reference
-    png_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app_icon.png')
+    png_path = os.path.join(repository_root, 'app_icon.png')
     img.save(png_path, format='PNG')
     print(f"PNG preview saved to: {png_path}")
 
