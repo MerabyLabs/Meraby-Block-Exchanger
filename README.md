@@ -33,7 +33,7 @@ The desktop app writes a **new blueprint copy**, leaving your original untouched
 ## Download & get started
 
 1. Open the [latest Windows release](https://github.com/MerabyLabs/Meraby-Block-Exchanger/releases/latest).
-2. Download the portable executable or portable ZIP and verify its SHA-256 using the included checksum file. Extract the ZIP before launching. No Python installation is required for the executable.
+2. Download the portable executable or portable ZIP and verify its SHA-256 using the included checksum file. Extract the ZIP before launching. Choose the EXE or Portable ZIP, not the GitHub-generated Source code archives. No Python installation is required for the executable.
 3. Launch MBX and select your local blueprint folder (normally `%APPDATA%\SpaceEngineers\Blueprints\local`).
 4. Select a blueprint, preview a conversion or inspect its analytics, and save a new copy.
 
@@ -91,8 +91,8 @@ Have a reproducible bug or a missing block mapping? [Open an issue](https://gith
 
 ## License
 
-Proprietary software, free for personal, non-commercial use under the [EULA](LICENSE). Public source access does not make MBX open source. Redistribution, repackaging and commercial use are not authorized by the personal license. A commercial license is not currently offered for sale; inquiries may be sent to legal@merabylabs.com. Forks and pull requests are not solicited.
+Proprietary software, free for personal, non-commercial use under the [EULA](LICENSE). Public source access does not make MBX open source. Redistribution, repackaging and commercial use are not authorized by the personal license. A commercial license is not currently for sale; inquiries may be sent to legal@merabylabs.com. Forks and pull requests are not solicited.
 
-Meraby Block Exchanger is an independent Meraby Labs product. Space Engineers is a trademark of Keen Software House; MBX is not affiliated with or endorsed by Keen Software House.
+Meraby Block Exchanger is an independent Meraby Labs product. Space Engineers is a trademark of Keen Software House. Not affiliated with or endorsed by Keen Software House.
 
 © 2025–2026 Meraby Labs. All rights reserved.
