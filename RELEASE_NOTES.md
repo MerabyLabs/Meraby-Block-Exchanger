@@ -13,7 +13,7 @@ Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block
 ## v4.1.0 (2026-12-30)
 
 ### New
-- **Blueprint library filters:** combine ordinary name search with `block:`, `grid:large` or `grid:small`, `category:`, `minblocks:` and `maxblocks:`. For example, `grid:large block:reactor minblocks:100` finds large ships with a reactor and at least 100 blocks, without reparsing files.
+- **Blueprint library filters:** combine ordinary name search with `block:`, `grid:large` or `grid:small`, `category:`, `minblocks:` and `maxblocks:`. For example, `grid:large block:reactor minblocks:100` finds large ships with a reactor and at least 100 blocks, without reparsing files. The reactor alias includes the eight known vanilla generator-named reactor subtypes.
 - **Original build BOM CSV:** in Analytics, export the selected blueprint's scanned component, ingot and estimated ore quantities, block counts, PCU, mass, and catalog coverage, with unknown costs clearly identified and no conversion applied.
 
 ### Fixed
@@ -30,7 +30,7 @@ Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block
 - The CLI refuses --stage-for-spawn combined with --dry-run (or report/output), rather than writing during a promised preview.
 - The CLI refuses an ambiguous parent containing multiple blueprints instead of selecting one silently.
 - An explicit output path pointing back to the same source honors the backup request.
-- Confirmed in-place edits remove a stale binary cache before writing XML; a locked cache leaves the original XML unchanged.
+- Confirmed in-place edits stage XML first and retain the exact original binary cache until XML publication succeeds. Failed writes restore the cache only alongside unchanged XML and never overwrite a replacement cache; a locked cache leaves original XML unchanged.
 
 All source-copy regression checks use disposable fixtures. Actual release acceptance and publication remain separate.
 

@@ -57,3 +57,16 @@ def test_bom_export_escapes_imported_spreadsheet_text(tmp_path):
         rows = list(csv.DictReader(handle))
     assert any(r["Item"] == "'@Formula" for r in rows)
     assert any(r["Item"] == "'=BadName()" for r in rows)
+
+def test_documented_reactor_search_matches_exact_catalog_reactor_but_not_other_generators():
+    from se_assets.compatibility import baseline_catalog
+    reactors = {definition.subtype_id for definition in baseline_catalog().definitions.values()
+        if definition.type_id == "Reactor"}
+    assert "LargeBlockLargeGenerator" in reactors
+    for subtype in reactors:
+        bp = SimpleNamespace(name="ship", display_name="ship", grid_size="Large",
+            block_count=120, subtype_counts={subtype: 1})
+        assert blueprint_matches_search(bp, "grid:large block:reactor minblocks:100")
+    bp = SimpleNamespace(name="ship", display_name="ship", grid_size="Large",
+        block_count=120, subtype_counts={"LargeHydrogenEngine": 1, "LargeOxygenGenerator": 2})
+    assert not blueprint_matches_search(bp, "block:reactor")

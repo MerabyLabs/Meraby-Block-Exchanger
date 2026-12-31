@@ -17,6 +17,17 @@ def highlight_cards_by_visible_index(cards, selected_indices) -> None:
         card.set_selected(getattr(card, "index", -1) in selected)
 
 
+# The packaged 1.211 catalog names vanilla reactors "Generator", not
+# "Reactor". Match precisely those eight subtype IDs for this common alias;
+# oxygen/hydrogen generators are not reactors.
+_VANILLA_REACTOR_SUBTYPES = frozenset(
+    f"{grid}Block{size}Generator{variant}".casefold()
+    for grid in ("Large", "Small")
+    for size in ("Large", "Small")
+    for variant in ("", "Warfare2")
+)
+
+
 def blueprint_matches_search(bp, search: str) -> bool:
     query = (search or "").strip()
     if not query:
@@ -41,8 +52,10 @@ def blueprint_matches_search(bp, search: str) -> bool:
         if not value:
             return False
         if field == "block":
-            if not any(value in key.casefold() and qty > 0
-                       for key, qty in getattr(bp, "subtype_counts", {}).items()):
+            if not any(qty > 0 and (
+                value in key.casefold() or
+                (value == "reactor" and key.casefold() in _VANILLA_REACTOR_SUBTYPES)
+            ) for key, qty in getattr(bp, "subtype_counts", {}).items()):
                 return False
         elif field == "grid":
             if value != str(getattr(bp, "grid_size", "")).casefold():

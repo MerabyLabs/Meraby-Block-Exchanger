@@ -181,12 +181,108 @@ def test_explicit_edit_overwrite_cache_lock_refuses_before_xml_change(tmp_path, 
     cache = source / "bp.sbcB5"
     cache.write_bytes(b"locked cache")
     original = digest(source / "bp.sbc")
-    unlink = Path.unlink
-    def locked(path, *args, **kwargs):
+    publish = safe_xml.publish_new_path
+    def locked(path, target):
         if path == cache:
             raise PermissionError("simulated locked cache")
-        return unlink(path, *args, **kwargs)
-    monkeypatch.setattr(Path, "unlink", locked)
+        return publish(path, target)
+    # The implementation now atomically moves the cache to retain it
+    # until commit, rather than deleting it before the XML write.
+    monkeypatch.setattr(safe_xml, "publish_new_path", locked)
     with pytest.raises((PermissionError, BinaryCacheError)):
         save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
     assert digest(source / "bp.sbc") == original and cache.read_bytes() == b"locked cache"
+
+def test_confirmed_overwrite_xml_write_failure_preserves_exact_cache(tmp_path, monkeypatch):
+    source = ship(tmp_path)
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"original binary cache")
+    original = digest(source / "bp.sbc")
+    def failed_write(*args, **kwargs):
+        raise OSError("simulated disk full")
+    monkeypatch.setattr(safe_xml, "safe_write", failed_write)
+    with pytest.raises(OSError, match="disk full"):
+        save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
+    assert digest(source / "bp.sbc") == original
+    assert cache.read_bytes() == b"original binary cache"
+
+
+@pytest.mark.parametrize("payload", [None, [], 123, "broken"])
+def test_nonobject_scan_record_payload_is_ignored(payload):
+    from blueprint_scanner import ScanRecord
+    assert ScanRecord.from_payload(payload) is None
+
+def test_confirmed_overwrite_failed_final_replace_restores_renamed_cache(tmp_path, monkeypatch):
+    source = ship(tmp_path)
+    bp_file = source / "bp.sbc"
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"exact old cache")
+    original = digest(bp_file)
+    replace = Path.replace
+    def failed_publish(path, target):
+        if Path(target) == bp_file:
+            assert not cache.exists()  # held before commit
+            raise OSError("simulated final replace failure")
+        return replace(path, target)
+    monkeypatch.setattr(Path, "replace", failed_publish)
+    with pytest.raises(OSError, match="final replace failure"):
+        save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
+    assert digest(bp_file) == original and cache.read_bytes() == b"exact old cache"
+    assert not list(source.glob(".mbx-overwrite-*"))
+
+
+def test_failed_overwrite_does_not_overwrite_cache_recreated_by_game(tmp_path, monkeypatch):
+    source = ship(tmp_path)
+    bp_file = source / "bp.sbc"
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"exact old cache")
+    original = digest(bp_file)
+    replace = Path.replace
+    def recreated(path, target):
+        if Path(target) == bp_file:
+            assert not cache.exists()
+            cache.write_bytes(b"new game cache")
+            raise OSError("simulated final replace failure")
+        return replace(path, target)
+    monkeypatch.setattr(Path, "replace", recreated)
+    with pytest.raises(RuntimeError, match="retained at"):
+        save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
+    assert digest(bp_file) == original and cache.read_bytes() == b"new game cache"
+    backups = list(source.glob(".mbx-overwrite-*/original-cache.B5"))
+    assert len(backups) == 1 and backups[0].read_bytes() == b"exact old cache"
+
+def test_successful_confirmed_overwrite_retires_old_binary_cache(tmp_path):
+    source = ship(tmp_path)
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"old cache")
+    save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
+    root = safe_xml.parse(source / "bp.sbc").getroot()
+    assert len(list(safe_xml.iter_cube_blocks(root))) == 1
+    assert not cache.exists() and not list(source.glob(".mbx-overwrite-*"))
+
+
+def test_native_windows_cache_lock_preserves_original(tmp_path):
+    import os
+    if os.name != "nt":
+        pytest.skip("Windows sharing semantics")
+    import ctypes
+    from ctypes import wintypes
+    source = ship(tmp_path)
+    cache = source / "bp.sbcB5"
+    cache.write_bytes(b"native lock cache")
+    original = digest(source / "bp.sbc")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.CloseHandle.restype = wintypes.BOOL
+    # GENERIC_READ, FILE_SHARE_READ only: deny rename/delete while open.
+    handle = kernel.CreateFileW(str(cache), 0x80000000, 1, None, 3, 0x80, None)
+    assert handle != ctypes.c_void_p(-1).value
+    try:
+        with pytest.raises(OSError):
+            save_blueprint_as(source, [("100", (0, 0, 0), "10")], {}, overwrite_original=True)
+    finally:
+        assert kernel.CloseHandle(handle)
+    assert digest(source / "bp.sbc") == original and cache.read_bytes() == b"native lock cache"

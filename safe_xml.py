@@ -47,8 +47,8 @@ def validate_new_copy_destination(source: Path, destination: Path) -> None:
         raise FileExistsError(f"Destination already exists: {destination}")
 
 
-def publish_new_directory(stage: Path, destination: Path) -> None:
-    """Same-filesystem rename that must not replace even an empty destination."""
+def publish_new_path(stage: Path, destination: Path) -> None:
+    """Same-filesystem rename that must not replace an existing file or folder."""
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Destination already exists: {destination}")
     if os.name == "nt":
@@ -60,7 +60,7 @@ def publish_new_directory(stage: Path, destination: Path) -> None:
         libc = ctypes.CDLL(None, use_errno=True)
         native = getattr(libc, "renameat2", None)
         if native is None:
-            raise OSError(errno.ENOTSUP, "Atomic non-replacing directory publish unavailable")
+            raise OSError(errno.ENOTSUP, "Atomic non-replacing publish unavailable")
         native.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
         native.restype = ctypes.c_int
         # AT_FDCWD, RENAME_NOREPLACE; refuse rather than fall back to a
@@ -69,7 +69,7 @@ def publish_new_directory(stage: Path, destination: Path) -> None:
             code = ctypes.get_errno()
             raise OSError(code, os.strerror(code), str(destination))
         return
-    raise OSError("Atomic non-replacing directory publish is unavailable on this platform.")
+    raise OSError("Atomic non-replacing publish is unavailable on this platform.")
 
 
 def _atomic_temp_path(target: Path) -> Path:

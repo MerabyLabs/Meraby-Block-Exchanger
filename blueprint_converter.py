@@ -50,7 +50,7 @@ def stage_blueprint_for_spawn(source: Path, dest: Path) -> Tuple[Path, str, bool
             removed = True
         warning = warning_for_blueprint_file(staged / "bp.sbc")
         safe_xml.validate_new_copy_destination(source_dir, dest)
-        safe_xml.publish_new_directory(staged, dest)
+        safe_xml.publish_new_path(staged, dest)
     return dest, warning, removed
 
 
@@ -305,7 +305,7 @@ class BlueprintConverter:
             fingerprint = self._output_fingerprint(stage.resolve())
             if destination.exists():
                 raise FileExistsError(f"Converted copy already exists: {destination}")
-            safe_xml.publish_new_directory(stage, destination)
+            safe_xml.publish_new_path(stage, destination)
         self._owned_outputs[destination] = fingerprint
         self._history.append(destination)
         return result

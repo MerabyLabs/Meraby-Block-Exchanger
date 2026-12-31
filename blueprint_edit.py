@@ -7,7 +7,9 @@ overwrites the source folder under Blueprints/local.
 
 from __future__ import annotations
 
+import hashlib
 import shutil
+import stat
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -418,6 +420,69 @@ def _rename_blueprint(root: ET.Element, name: str) -> None:
         subtype.text = name
 
 
+def _file_digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _commit_confirmed_overwrite(tree: ET.ElementTree, bp_file: Path, original_sha: str) -> None:
+    """Stage XML first; hold the exact old cache until publish definitively succeeds.
+
+    The game must be closed for in-place edits. On failure, restore the held
+    cache only to an absent cache path beside the unchanged original XML. If
+    an outside writer changed either path, retain the held cache and report
+    its location instead of overwriting a newly created file.
+    """
+    cache = bp_file.with_name(bp_file.name + "B5")
+    recovery = Path(tempfile.mkdtemp(prefix=".mbx-overwrite-", dir=bp_file.parent))
+    staged = recovery / "edited.xml"
+    held = recovery / "original-cache.B5"
+    committed = False
+    try:
+        # Serialization/disk-space errors happen before the original cache
+        # can be removed, and a successful staging stays on the same volume.
+        safe_xml.safe_write(tree, staged)
+        if _file_digest(bp_file) != original_sha:
+            raise ValueError("Source blueprint changed during the edit; no overwrite applied.")
+        try:
+            info = cache.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None:
+            if (not stat.S_ISREG(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & 0x400):
+                raise ValueError("Refusing a redirected or non-file binary cache.")
+            # Move, never unlink: failure on a locked file leaves the old
+            # XML and binary untouched.
+            safe_xml.publish_new_path(cache, held)
+        if cache.exists() or cache.is_symlink():
+            raise ValueError("Binary cache reappeared during edit. Close the game and retry.")
+        if _file_digest(bp_file) != original_sha:
+            raise ValueError("Source blueprint changed during the edit; no overwrite applied.")
+        staged.replace(bp_file)
+        committed = True
+    except BaseException:
+        if held.exists():
+            try:
+                if _file_digest(bp_file) != original_sha:
+                    raise ValueError("Source XML no longer matches the original.")
+                safe_xml.publish_new_path(held, cache)
+            except (OSError, ValueError) as recovery_error:
+                raise RuntimeError(
+                    f"Could not safely restore the original binary cache; it is retained at {held}. "
+                    "Close the game and reconcile the source files."
+                ) from recovery_error
+        raise
+    finally:
+        # Delete held cache only after the new XML was published. On an
+        # unresolvable rollback, keep the exact original bytes separately.
+        staged.unlink(missing_ok=True)
+        if committed:
+            held.unlink(missing_ok=True)
+        if not held.exists():
+            recovery.rmdir()
+
+
 def save_blueprint_as(
     source_path: Path,
     deleted: Iterable[Identity],
@@ -438,15 +503,10 @@ def save_blueprint_as(
         if dest_dir is not None and not _same_path(Path(dest_dir), source_dir):
             raise ValueError("overwrite_original writes the source folder only")
         bp_file = dest / "bp.sbc"
+        original_sha = _file_digest(bp_file)
         tree = safe_xml.parse(bp_file)
         apply_edits_to_tree(tree, deleted_list, moves, new_name=None)
-        cache = dest / "bp.sbcB5"
-        if cache.exists():
-            # The game uses this binary in preference to XML. If it is
-            # locked, refuse the edit before writing the source.
-            from se_armor_replacer import remove_blueprint_binary_cache
-            remove_blueprint_binary_cache(cache)
-        safe_xml.safe_write(tree, bp_file)
+        _commit_confirmed_overwrite(tree, bp_file, original_sha)
         return dest
 
     dest = Path(dest_dir) if dest_dir is not None else unique_edited_dir(source_dir)
@@ -460,7 +520,7 @@ def save_blueprint_as(
         apply_edits_to_tree(tree, deleted_list, moves, new_name=dest.name)
         safe_xml.safe_write(tree, bp_file)
         safe_xml.validate_new_copy_destination(source_dir, dest)
-        safe_xml.publish_new_directory(staged, dest)
+        safe_xml.publish_new_path(staged, dest)
     return dest
 
 

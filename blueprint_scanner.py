@@ -84,7 +84,9 @@ class ScanRecord:
         }
 
     @classmethod
-    def from_payload(cls, data: dict) -> Optional["ScanRecord"]:
+    def from_payload(cls, data: object) -> Optional["ScanRecord"]:
+        if not isinstance(data, dict):
+            return None
         try:
             if not isinstance(data.get("subtype_counts", {}), dict) or not isinstance(
                 data.get("thruster_forwards", {}), dict
