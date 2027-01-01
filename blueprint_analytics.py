@@ -5,7 +5,9 @@ Blueprint analytics and resource cost engine.
 from __future__ import annotations
 
 import csv
+import io
 import json
+import math
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
@@ -162,7 +164,10 @@ class BlockCostDatabase:
         self, components: Dict[str, int], assembler_efficiency: float = 1.0
     ) -> Dict[str, float]:
         """Ingots to build ``components``. Divide by the world's assembler efficiency (1x realistic, 3x survival default)."""
-        efficiency = max(float(assembler_efficiency), 1e-9)
+        efficiency = float(assembler_efficiency)
+        if not math.isfinite(efficiency) or efficiency <= 0:
+            raise ValueError("Assembler efficiency must be positive and finite.")
+        efficiency = max(efficiency, 1e-9)
         ingots: Dict[str, float] = defaultdict(float)
         for component, qty in components.items():
             conversion = self.component_to_ingot.get(component)
@@ -557,6 +562,45 @@ class BlueprintAnalyticsEngine:
             coverage_notes=(result.coverage_text + f" After conversion: {after_known:,}/{result.block_count:,} catalog-matched. "
                             "Deltas exclude unknown costs; ore and ingot figures are estimates."),
         )
+
+    @staticmethod
+    def export_build_bom_csv(result: BlueprintAnalyticsResult, destination: Path) -> Path:
+        """Original blueprint shopping list, independent of proposed conversions."""
+        destination = Path(destination)
+        if destination.suffix.lower() != ".csv":
+            raise ValueError("Build BOM destination must have a .csv extension.")
+        # Spreadsheet applications interpret some leading characters as
+        # formulas even in quoted CSV fields. Keep imported names as text.
+        def label(value: str) -> str:
+            text = str(value)
+            return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, lineterminator="\n")
+        writer.writerow(["Section", "Item", "Quantity", "Unit"])
+        writer.writerow(["Blueprint", label(result.blueprint_name), "", ""])
+        writer.writerow(["Coverage", result.coverage_text, "", ""])
+        for key, quantity, unit in (
+            ("Blocks", result.block_count, "blocks"),
+            ("Catalog matched", result.known_block_count, "blocks"),
+            ("Estimated", result.estimated_block_count, "blocks"),
+            ("Unknown", max(0, result.block_count - result.known_block_count - result.estimated_block_count), "blocks"),
+            ("PCU", result.pcu_total, "PCU"),
+            ("Mass", result.mass_total, "kg"),
+        ):
+            writer.writerow(["Summary", key, quantity, unit])
+        for section, values, unit in (
+            ("Components", result.component_totals, "items"),
+            ("Ingots", result.ingot_totals, "kg (estimate)"),
+            ("Ore", result.ore_totals, "kg (estimate)"),
+            ("Blocks", result.block_counts, "blocks"),
+        ):
+            for name, quantity in sorted(values.items()):
+                writer.writerow([section, label(name), round(quantity, 3), unit])
+        for subtype in sorted(result.unknown_subtypes):
+            writer.writerow(["Unknown block cost", label(subtype), result.block_counts.get(subtype, 0), "blocks"])
+        safe_xml.atomic_write_text(destination, output.getvalue())
+        return destination
 
     @staticmethod
     def export_comparison_csv(comparison: ConversionComparison, destination: Path) -> Path:

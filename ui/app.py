@@ -4,6 +4,7 @@ Main window for Meraby Block Exchanger (MBX).
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 import threading
@@ -260,6 +261,7 @@ class TacticalCommandCenter(ctk.CTk):
             on_validate_se2=self.validate_se2_blueprint,
             on_toast=lambda msg, level="info": self.toasts.toast(msg, level=level),
             on_edit_limits=self.edit_server_limits,
+            on_export_bom=self.export_build_bom_csv,
         )
         self.preview_panel.grid(row=0, column=1, sticky="nsew", padx=3)
 
@@ -1459,7 +1461,7 @@ class TacticalCommandCenter(ctk.CTk):
             except ValueError:
                 self.toasts.toast("Use numbers: efficiency above 0, limits 0 or more.", level="warning")
                 return
-            if efficiency <= 0 or pcu < 0 or blocks < 0:
+            if not math.isfinite(efficiency) or efficiency <= 0 or pcu < 0 or blocks < 0:
                 self.toasts.toast("Use numbers: efficiency above 0, limits 0 or more.", level="warning")
                 return
             self.settings.assembler_efficiency = efficiency
@@ -1827,6 +1829,32 @@ class TacticalCommandCenter(ctk.CTk):
     def refresh_analytics_async(self):
         if self.selected_blueprint:
             self._apply_instant_inspect(self.selected_blueprint)
+
+    def export_build_bom_csv(self):
+        bp = self.selected_blueprint
+        if bp is None:
+            self.toasts.toast("Select a blueprint first.", level="warning")
+            return
+        # Bind the exported BOM to this selection, not a cached comparison
+        # that may belong to another ship or conversion direction.
+        result = self.analytics_engine.analyze_counts(
+            bp.subtype_counts or {}, blueprint_name=bp.name,
+            grid_size=bp.grid_size, block_count=bp.block_count,
+            thruster_forwards=getattr(bp, "thruster_forwards", None),
+            thruster_count=getattr(bp, "thruster_count", None),
+        )
+        path = filedialog.asksaveasfilename(
+            title="Export Original Build BOM", defaultextension=".csv",
+            initialfile=f"{bp.name}-build-bom.csv", filetypes=[("CSV", "*.csv")],
+        )
+        if not path:
+            return
+        try:
+            self.analytics_engine.export_build_bom_csv(result, Path(path))
+        except (OSError, ValueError) as exc:
+            self.toasts.toast(f"Could not export build BOM: {exc}", level="error")
+            return
+        self.toasts.toast(f"Build BOM exported: {Path(path).name}", level="success")
 
     def export_comparison_csv(self):
         if not self._latest_comparison:

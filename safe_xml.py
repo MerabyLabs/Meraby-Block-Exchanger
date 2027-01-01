@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -34,6 +35,41 @@ except ImportError:  # pragma: no cover - exercised only when defusedxml absent
         return ET.parse(source)
 
     HARDENED = False
+
+
+def validate_new_copy_destination(source: Path, destination: Path) -> None:
+    """Refuse a source alias, descendant, or existing destination before copying."""
+    source = source.resolve()
+    resolved = destination.resolve()
+    if resolved == source or resolved.is_relative_to(source):
+        raise ValueError("Blueprint destination must be outside the source folder.")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f"Destination already exists: {destination}")
+
+
+def publish_new_path(stage: Path, destination: Path) -> None:
+    """Same-filesystem rename that must not replace an existing file or folder."""
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f"Destination already exists: {destination}")
+    if os.name == "nt":
+        stage.rename(destination)  # Windows rename fails if the destination exists.
+        return
+    if sys.platform.startswith("linux"):
+        import ctypes
+        import errno
+        libc = ctypes.CDLL(None, use_errno=True)
+        native = getattr(libc, "renameat2", None)
+        if native is None:
+            raise OSError(errno.ENOTSUP, "Atomic non-replacing publish unavailable")
+        native.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+        native.restype = ctypes.c_int
+        # AT_FDCWD, RENAME_NOREPLACE; refuse rather than fall back to a
+        # POSIX rename that can silently replace an existing empty folder.
+        if native(-100, os.fsencode(stage), -100, os.fsencode(destination), 1):
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code), str(destination))
+        return
+    raise OSError("Atomic non-replacing publish is unavailable on this platform.")
 
 
 def _atomic_temp_path(target: Path) -> Path:
@@ -85,10 +121,10 @@ def safe_write(
 
 def get_subtype(block: ET.Element) -> Optional[str]:
     """Extract SubtypeName or SubtypeId text from a CubeBlock element."""
-    sub_name = block.find("SubtypeName")
+    sub_name = block.find("{*}SubtypeName")
     if sub_name is not None and sub_name.text and sub_name.text.strip():
         return sub_name.text.strip()
-    sub_id = block.find("SubtypeId")
+    sub_id = block.find("{*}SubtypeId")
     if sub_id is not None and sub_id.text and sub_id.text.strip():
         return sub_id.text.strip()
     return None
@@ -96,7 +132,7 @@ def get_subtype(block: ET.Element) -> Optional[str]:
 
 def get_text(element: ET.Element, tag: str) -> Optional[str]:
     """Extract stripped text from a direct child tag."""
-    child = element.find(tag)
+    child = element.find(f"{{*}}{tag}")
     if child is not None and child.text:
         return child.text.strip()
     return None
@@ -138,9 +174,7 @@ def index_children(element: ET.Element) -> Dict[str, ET.Element]:
 
 def iter_cube_grids(root: ET.Element) -> List[ET.Element]:
     """Unique CubeGrid elements. One XPath, {*} only when the file is namespaced."""
-    found = root.findall(".//CubeGrid")
-    if not found:
-        found = root.findall(".//{*}CubeGrid")
+    found = root.findall(".//{*}CubeGrid")
     unique: List[ET.Element] = []
     seen = set()
     for grid in found:
@@ -181,13 +215,14 @@ def iter_cube_blocks(root: ET.Element) -> Iterator[ET.Element]:
     sees them.
     """
     found = False
-    for cube_blocks in root.findall(".//CubeBlocks"):
-        for block in list(cube_blocks):
-            found = True
-            yield block
+    for cube_blocks in root.findall(".//{*}CubeBlocks"):
+        for block in cube_blocks:
+            if isinstance(block.tag, str):
+                found = True
+                yield block
     if found:
         return
-    yield from root.findall(".//MyObjectBuilder_CubeBlock")
+    yield from root.findall(".//{*}MyObjectBuilder_CubeBlock")
 
 
 def min_axis(element: Optional[ET.Element], axis: str, default: int = 0) -> int:
@@ -205,7 +240,7 @@ def min_axis(element: Optional[ET.Element], axis: str, default: int = 0) -> int:
 
 def min_xyz(block: ET.Element) -> Tuple[int, int, int]:
     """Return ``Min`` x/y/z, or zeros when the element or an axis is unusable."""
-    min_elem = block.find("Min")
+    min_elem = block.find("{*}Min")
     return (
         min_axis(min_elem, "x"),
         min_axis(min_elem, "y"),

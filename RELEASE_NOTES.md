@@ -10,6 +10,30 @@ Portable build: `Meraby_Block_Exchanger_v{semver}.exe`, with `Meraby_Block_Excha
 
 Settings and user profiles stay in `%APPDATA%\SEBlockExchanger` (or `~/.se_block_exchanger` when AppData is not set). The `.sebx-profile` extension is also unchanged. Existing installs keep their settings and profiles.
 
+## v4.1.0 (2026-12-30)
+
+### New
+- **Blueprint library filters:** combine ordinary name search with `block:`, `grid:large` or `grid:small`, `category:`, `minblocks:` and `maxblocks:`. For example, `grid:large block:reactor minblocks:100` finds large ships with a reactor and at least 100 blocks, without reparsing files. The reactor alias includes the eight known vanilla generator-named reactor subtypes.
+- **Original build BOM CSV:** in Analytics, export the selected blueprint's scanned component, ingot and estimated ore quantities, block counts, PCU, mass, and catalog coverage, with unknown costs clearly identified and no conversion applied.
+
+### Fixed
+- Stage-for-spawn refuses a destination that already exists or aliases the source, including the original folder itself.
+- Save As refuses a destination inside the original blueprint folder.
+- Save As stages its work away from the destination; copy or edit failure no longer publishes partial blueprints.
+- A gridless ambiguous block identity cannot delete blocks in several grids. An explicit Min-only repair in the same grid retains its duplicate-occupant cleanup behavior.
+- Nudging an origin block whose XML omits Min now persists the new position.
+- A corrupt scan-cache count map is ignored and the blueprint is re-read, rather than preventing library startup.
+- Nonfinite assembler-efficiency settings cannot produce false zero or invalid material estimates.
+- Invalid cache-hour preferences no longer reset unrelated settings.
+- Cancelled blueprint inspection cannot return an already-cached stale result.
+- Namespaced block XML is recognized by the shared block, subtype and position readers.
+- The CLI refuses --stage-for-spawn combined with --dry-run (or report/output), rather than writing during a promised preview.
+- The CLI refuses an ambiguous parent containing multiple blueprints instead of selecting one silently.
+- An explicit output path pointing back to the same source honors the backup request.
+- Confirmed in-place edits stage XML first and retain the exact original binary cache until XML publication succeeds. Failed writes restore the cache only alongside unchanged XML and never overwrite a replacement cache; a locked cache leaves original XML unchanged.
+
+All source-copy regression checks use disposable fixtures. Actual release acceptance and publication remain separate.
+
 ## v4.0.2 (2026-12-07)
 
 Fixes for two problems found in the Windows live test.

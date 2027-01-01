@@ -187,10 +187,14 @@ class ArmorBlockReplacer:
             bp_file = path / "bp.sbc"
             if bp_file.exists():
                 return bp_file
-            nested_bp = sorted(path.rglob("bp.sbc"))
+            nested_bp = sorted(candidate for candidate in path.rglob("bp.sbc") if candidate.is_file())
+            if len(nested_bp) > 1:
+                raise ValueError("Found multiple blueprints: choose a specific blueprint folder or file.")
             if nested_bp:
                 return nested_bp[0]
-            nested_sbc = sorted(path.rglob("*.sbc"))
+            nested_sbc = sorted(candidate for candidate in path.rglob("*.sbc") if candidate.is_file())
+            if len(nested_sbc) > 1:
+                raise ValueError("Found multiple SBC files: choose a specific blueprint file.")
             if nested_sbc:
                 return nested_sbc[0]
         raise FileNotFoundError(f"Could not find bp.sbc (or any .sbc file) in {path}")
@@ -311,14 +315,12 @@ class ArmorBlockReplacer:
             self.log(f"[INFO] Dry run complete: {self.replacements_made} blocks would change.")
             return self.blocks_scanned, self.replacements_made
 
-        if create_backup and output_path is None:
+        output_file = Path(output_path) if output_path else input_file
+        if create_backup and output_file.resolve() == input_file.resolve():
             self.backup_file(input_file)
 
         if output_path:
-            output_file = Path(output_path)
             output_file.parent.mkdir(parents=True, exist_ok=True)
-        else:
-            output_file = input_file
 
         # Delete the binary cache before the XML write. A lock must fail closed:
         # the game would ignore a converted bp.sbc sitting next to a stale bp.sbcB5.
@@ -387,7 +389,7 @@ def _stage_for_spawn_cli(args: argparse.Namespace) -> int:
     except BinaryCacheError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
@@ -442,6 +444,10 @@ def _report_cli(args) -> int:
 
     if not args.input:
         print("Error: --report needs a blueprint path", file=sys.stderr)
+        return 1
+    import math
+    if not math.isfinite(args.assembler_efficiency) or args.assembler_efficiency <= 0:
+        print("Error: --assembler-efficiency must be positive and finite.", file=sys.stderr)
         return 1
     bp_file = _resolve_bp_file(args.input)
     if not bp_file.is_file():
@@ -561,6 +567,10 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.stage_for_spawn:
+        if args.dry_run or args.report or args.output:
+            print("Error: --stage-for-spawn writes a copy; use it separately from --dry-run, --report or --output.",
+                  file=sys.stderr)
+            return 1
         return _stage_for_spawn_cli(args)
 
     if args.report:

@@ -7,7 +7,11 @@ overwrites the source folder under Blueprints/local.
 
 from __future__ import annotations
 
+import hashlib
+import logging
 import shutil
+import stat
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
@@ -25,6 +29,7 @@ from se_render.scene_graph import BlockInstance, _blocks_in_grid, _iter_cube_gri
 
 
 Identity = Tuple[str, Tuple[int, int, int], str]
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -156,10 +161,7 @@ def copy_blueprint_folder(source_dir: Path, dest_dir: Path) -> Path:
     """Copy the whole blueprint folder. Refuses to clobber dest or the source."""
     source_dir = resolve_blueprint_dir(source_dir)
     dest_dir = Path(dest_dir)
-    if _same_path(source_dir, dest_dir):
-        raise ValueError("Refusing to copy a blueprint onto itself. Use overwrite only with confirm.")
-    if dest_dir.exists():
-        raise FileExistsError(f"Destination already exists: {dest_dir}")
+    safe_xml.validate_new_copy_destination(source_dir, dest_dir)
     shutil.copytree(source_dir, dest_dir)
     cache = dest_dir / "bp.sbcB5"
     if cache.exists():
@@ -233,41 +235,45 @@ def _index_cube_blocks(root: ET.Element) -> dict:
     }
 
 
-def _lookup_indexed_block(ident: Identity, index: dict) -> Optional[Tuple[ET.Element, ET.Element]]:
+def _indexed_hits(ident: Identity, index: dict) -> list:
     gid, mn, eid = ident
-    if eid:
-        if gid:
-            return index["by_eid"].get((gid, eid))
-        hits = index["by_eid_any"].get(eid) or []
-        if hits:
-            return hits[0][0], hits[0][1]
-        return None
-    if gid:
-        return index["by_min"].get((gid, mn))
-    hits = index["by_min_any"].get(mn) or []
+    hits = index["by_eid_any"].get(eid, []) if eid else index["by_min_any"].get(mn, [])
+    return [hit for hit in hits if not gid or hit[2] == gid]
+
+
+def _lookup_indexed_block(ident: Identity, index: dict) -> Optional[Tuple[ET.Element, ET.Element]]:
+    hits = _indexed_hits(ident, index)
+    if len(hits) > 1:
+        raise ValueError("ambiguous block identity; no edit was applied")
     if hits:
         return hits[0][0], hits[0][1]
     return None
+
+
+def _delete_hits(ident: Identity, index: dict) -> list:
+    hits = _indexed_hits(ident, index)
+    gid, _, eid = ident
+    # Preserve the established repair behavior: a Min-only delete in one
+    # specifically identified grid removes duplicate occupants of that cell.
+    # It must never also delete the same coordinates in another grid.
+    if len(hits) > 1 and (not gid or eid or len({id(hit[0]) for hit in hits}) != 1):
+        raise ValueError("ambiguous block identity; no edit was applied")
+    return [(parent, block) for parent, block, _ in hits]
 
 
 def _delete_matching_blocks(root: ET.Element, identities: Sequence[Identity]) -> int:
     """Remove every live CubeBlock that matches a delete identity."""
     if not identities:
         return 0
-    idents = list(identities)
-    removed = 0
-    for grid in _iter_cube_grids(root):
-        grid_eid = _text(grid, "EntityId") or ""
-        parent = _cube_blocks_parent(grid)
-        for block in list(_blocks_in_grid(grid)):
-            if not any(_matches(ident, grid_eid, block) for ident in idents):
-                continue
-            try:
-                parent.remove(block)
-            except ValueError:
-                continue
-            removed += 1
-    return removed
+    index = _index_cube_blocks(root)
+    # Resolve every identity before mutating, and deduplicate aliases.
+    hits = [hit for ident in identities for hit in _delete_hits(ident, index)]
+    selected = {}
+    for hit in hits:
+        selected[id(hit[1])] = hit
+    for parent, block in selected.values():
+        parent.remove(block)
+    return len(selected)
 
 
 def collapse_min_only_moves(
@@ -322,7 +328,7 @@ def retarget_min_only_deletes(
     out: List[Identity] = []
     for ident in deleted:
         gid, mn, eid = ident
-        if eid or ident in moves or _lookup_indexed_block(ident, index) is not None:
+        if eid or ident in moves or _delete_hits(ident, index):
             out.append(ident)
             continue
         retarget = None
@@ -353,6 +359,9 @@ def apply_edits_to_tree(
     collapsed_moves = collapse_min_only_moves(root, raw_moves, index=index)
     deleted_list = retarget_min_only_deletes(root, list(deleted), collapsed_moves, index=index)
     deleted_set = set(deleted_list)
+    # A malformed/ambiguous move must be refused before any deletion.
+    for ident in collapsed_moves:
+        _lookup_indexed_block(ident, index)
     removed = _delete_matching_blocks(root, deleted_list)
     # Rebuild after deletes so moves never touch detached nodes or stale keys.
     if removed:
@@ -368,11 +377,15 @@ def apply_edits_to_tree(
         min_elem = block.find("Min")
         if min_elem is None:
             min_elem = block.find("{*}Min")
-        if min_elem is not None:
-            min_elem.attrib["x"] = str(int(nxt[0]))
-            min_elem.attrib["y"] = str(int(nxt[1]))
-            min_elem.attrib["z"] = str(int(nxt[2]))
-            moved += 1
+        if min_elem is None:
+            # Origin is represented by an omitted Min in some exports.
+            ns = block.tag.rsplit("}", 1)[0] + "}" if block.tag.startswith("{") else ""
+            min_elem = ET.Element(ns + "Min")
+            block.insert(0, min_elem)
+        min_elem.attrib["x"] = str(int(nxt[0]))
+        min_elem.attrib["y"] = str(int(nxt[1]))
+        min_elem.attrib["z"] = str(int(nxt[2]))
+        moved += 1
     if new_name:
         _rename_blueprint(root, new_name)
     return removed, moved
@@ -409,6 +422,84 @@ def _rename_blueprint(root: ET.Element, name: str) -> None:
         subtype.text = name
 
 
+def _file_digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _commit_confirmed_overwrite(tree: ET.ElementTree, bp_file: Path, original_sha: str) -> None:
+    """Stage XML first; hold the exact old cache until publish definitively succeeds.
+
+    The game must be closed for in-place edits. On failure, restore the held
+    cache only to an absent cache path beside the unchanged original XML. If
+    an outside writer changed either path, retain the held cache and report
+    its location instead of overwriting a newly created file.
+    """
+    cache = bp_file.with_name(bp_file.name + "B5")
+    recovery = Path(tempfile.mkdtemp(prefix=".mbx-overwrite-", dir=bp_file.parent))
+    staged = recovery / "edited.xml"
+    held = recovery / "original-cache.B5"
+    committed = False
+    primary_failure = False
+    try:
+        # Serialization/disk-space errors happen before the original cache
+        # can be removed, and a successful staging stays on the same volume.
+        safe_xml.safe_write(tree, staged)
+        if _file_digest(bp_file) != original_sha:
+            raise ValueError("Source blueprint changed during the edit; no overwrite applied.")
+        try:
+            info = cache.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None:
+            if (not stat.S_ISREG(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & 0x400):
+                raise ValueError("Refusing a redirected or non-file binary cache.")
+            # Move, never unlink: failure on a locked file leaves the old
+            # XML and binary untouched.
+            safe_xml.publish_new_path(cache, held)
+        if cache.exists() or cache.is_symlink():
+            raise ValueError("Binary cache reappeared during edit. Close the game and retry.")
+        if _file_digest(bp_file) != original_sha:
+            raise ValueError("Source blueprint changed during the edit; no overwrite applied.")
+        staged.replace(bp_file)
+        committed = True
+    except BaseException:
+        primary_failure = True
+        if held.exists():
+            try:
+                if _file_digest(bp_file) != original_sha:
+                    raise ValueError("Source XML no longer matches the original.")
+                safe_xml.publish_new_path(held, cache)
+            except (OSError, ValueError) as recovery_error:
+                raise RuntimeError(
+                    f"Could not safely restore the original binary cache; it is retained at {held}. "
+                    "Close the game and reconcile the source files."
+                ) from recovery_error
+        raise
+    finally:
+        # Delete held cache only after the new XML was published. On an
+        # unresolvable rollback, keep the exact original bytes separately.
+        try:
+            staged.unlink(missing_ok=True)
+            if committed:
+                held.unlink(missing_ok=True)
+            if not held.exists():
+                recovery.rmdir()
+        except OSError as cleanup_error:
+            # Publication is the success boundary. A later housekeeping
+            # failure must not invite a caller to repeat an applied edit,
+            # or mask a pre-commit failure/failed rollback. Retain the
+            # exact directory and report its path for separate cleanup.
+            logger.warning(
+                "Blueprint overwrite %s; cleanup pending at %s (%s)",
+                "committed" if committed else "failed",
+                recovery, cleanup_error,
+            )
+            if not committed and not primary_failure:
+                raise
+
+
 def save_blueprint_as(
     source_path: Path,
     deleted: Iterable[Identity],
@@ -429,29 +520,25 @@ def save_blueprint_as(
         if dest_dir is not None and not _same_path(Path(dest_dir), source_dir):
             raise ValueError("overwrite_original writes the source folder only")
         bp_file = dest / "bp.sbc"
+        original_sha = _file_digest(bp_file)
         tree = safe_xml.parse(bp_file)
         apply_edits_to_tree(tree, deleted_list, moves, new_name=None)
-        safe_xml.safe_write(tree, bp_file)
-        cache = dest / "bp.sbcB5"
-        if cache.exists():
-            cache.unlink()
+        _commit_confirmed_overwrite(tree, bp_file, original_sha)
         return dest
 
     dest = Path(dest_dir) if dest_dir is not None else unique_edited_dir(source_dir)
-    if dest.exists():
-        raise FileExistsError(f"Destination already exists: {dest}")
-    created = False
-    try:
-        bp_file = copy_blueprint_folder(source_dir, dest)
-        created = True
+    safe_xml.validate_new_copy_destination(source_dir, dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # Never publish a partial folder if copy, XML edit, or cache removal fails.
+    with tempfile.TemporaryDirectory(prefix="mbx-edit-", dir=dest.parent) as temporary:
+        staged = Path(temporary) / "blueprint"
+        bp_file = copy_blueprint_folder(source_dir, staged)
         tree = safe_xml.parse(bp_file)
         apply_edits_to_tree(tree, deleted_list, moves, new_name=dest.name)
         safe_xml.safe_write(tree, bp_file)
-        return dest
-    except Exception:
-        if created and dest.exists() and not _same_path(dest, source_dir):
-            shutil.rmtree(dest, ignore_errors=True)
-        raise
+        safe_xml.validate_new_copy_destination(source_dir, dest)
+        safe_xml.publish_new_path(staged, dest)
+    return dest
 
 
 def nudge_block_instance(block: BlockInstance, delta: Sequence[int]) -> BlockInstance:

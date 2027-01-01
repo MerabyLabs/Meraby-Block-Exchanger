@@ -5,6 +5,7 @@ Persistent application settings.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from dataclasses import dataclass, field
@@ -26,16 +27,16 @@ def _default_settings_path() -> Path:
 def _positive_float(value, default: float) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
-    return number if number > 0 else default
+    return number if math.isfinite(number) and number > 0 else default
 
 
-def _non_negative_int(value) -> int:
+def _non_negative_int(value, default: int = 0) -> int:
     try:
         return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0
+    except (TypeError, ValueError, OverflowError):
+        return default
 
 
 @dataclass
@@ -63,7 +64,7 @@ class AppSettings:
             recent_blueprint_dirs=list(data.get("recent_blueprint_dirs", [])),
             enabled_categories=list(data.get("enabled_categories", ["armor"])),
             recent_blueprints=list(data.get("recent_blueprints", [])),
-            cache_hours=int(data.get("cache_hours", 24)),
+            cache_hours=_non_negative_int(data.get("cache_hours"), 24),
             space_engineers_install=str(data.get("space_engineers_install", "") or ""),
             space_engineers_cleared=bool(data.get("space_engineers_cleared", False)),
             subgrids_projection=str(data.get("subgrids_projection", "Top") or "Top"),

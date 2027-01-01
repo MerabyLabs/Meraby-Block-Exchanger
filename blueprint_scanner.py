@@ -84,8 +84,14 @@ class ScanRecord:
         }
 
     @classmethod
-    def from_payload(cls, data: dict) -> Optional["ScanRecord"]:
+    def from_payload(cls, data: object) -> Optional["ScanRecord"]:
+        if not isinstance(data, dict):
+            return None
         try:
+            if not isinstance(data.get("subtype_counts", {}), dict) or not isinstance(
+                data.get("thruster_forwards", {}), dict
+            ):
+                return None
             stamp = FileStamp(
                 str(data["path"]),
                 int(data["mtime_ns"]),
@@ -102,7 +108,7 @@ class ScanRecord:
                 thruster_forwards={str(k): int(v) for k, v in (data.get("thruster_forwards") or {}).items()},
                 thruster_count=int(data.get("thruster_count") or 0),
             )
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             return None
 
 

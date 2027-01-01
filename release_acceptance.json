@@ -1,47 +1,46 @@
 {
-  "version": "4.0.2",
-  "status": "APPROVED",
+  "version": "4.1.0",
+  "status": "PENDING",
   "se1_baseline": "1.211 Warfare 3, exported 2026-12-06 (Steam build id not recorded)",
   "se2_baseline": "2.4.0.95 / Steam 24993846 (native export not re-verified on current SE2)",
   "checks": {
     "unified_python311": {
-      "status": "PASS",
+      "status": "PENDING",
       "evidence": [
-        "GitHub CI on #48 head 1815e48 and #49 head 35187ba: ubuntu-latest and windows-latest, Python 3.11 green (https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/runs/47725312466)"
+        "Previous v4.0.2 evidence is historical; no approval carried forward."
       ]
     },
     "unified_python312": {
       "status": "PASS",
       "evidence": [
-        "GitHub CI on #48 head 1815e48 and #49 head 35187ba: ubuntu-latest and windows-latest, Python 3.12 green (https://github.com/MerabyLabs/Meraby-Block-Exchanger/actions/runs/47725312466)",
-        "Local 2026-12-07: 431 passed, headless UI test passed under xvfb"
+        "2026-12-30 final v4.1.0 Windows Python 3.12.16 candidate: 473 passed in 30.18s; full suite including actual UI automation, Windows no-delete-share cache lock, and postcommit/precommit cleanup regression. Current-base matrix still required."
       ]
     },
     "catalog_validation": {
       "status": "PASS",
       "evidence": [
-        "tools/check_runtime.py on the MBX tree with the 1.211 catalog: 1,576 SE1 definitions; registered mappings validated"
+        "2026-12-30 corrected candidate tools/check_runtime.py: 82 compiled files, 1576 SE1 definitions, valid mappings armor 116, DLC 178, Prototech 1, weapons 1. Ruff PASS; mypy 31 source files PASS. The reactor-search regression verifies all eight catalog reactor subtype IDs.",
+        "Catalog, mypy and runtime validation above are from preceding candidate 6b74bb2; final change is narrow overwrite cleanup handling and regression. Exact current-base gate remains required."
       ]
     },
     "live_app_and_3d": {
-      "status": "PASS",
+      "status": "PENDING",
       "evidence": [
-        "2026-12-06 Windows live run on the owner's PC of 1478b47: all 9 GUI items ran without a crash; its 4 bugs fixed in #48",
-        "2026-12-07 #48: 3D float32 slicing fixed (966/966 distinct positions on the SKP fixture), rotor and piston subgrid scenes tested, left panel checked at 1456 px with 125% and 150% scaling under xvfb",
-        "Not re-run on Windows after #48; release.yml runs the frozen self-test before publishing"
+        "Candidate Windows CustomTkinter app automation passed, including the actual advanced library search and BOM button. Installed/frozen app and live 3D verification still pending."
       ]
     },
     "source_blueprint_hashes": {
       "status": "PASS",
       "evidence": [
-        "2026-12-07: 6 ships (5 generated test grids + the SKP fixture), 31 tool copies (armor both ways, all categories, DLC-free, Vanillafy, Survival Sanity, Prototech, grid scaling): every original file's SHA-256 unchanged; unsupported swaps refused without writing"
+        "Corrected candidate full suite preserves disposable fixtures and fingerprints. Native review's cache-loss, nonobject record and documented reactor-search failures reproduced: 6 cases failed before correction, focused 27/27 pass afterward. Confirmed overwrite staging failure preserves both original XML and cache; failed final publication restores exact original binary, and recreated cache is preserved with old binary retained separately. Native Windows no-delete-sharing test proves lock refusal. No live blueprint modified.",
+        "Final narrow cleanup review: 2/2 targeted cases failed before correction, 2/2 passed in 0.53s afterward. Postcommit cleanup denial retains the exact pending directory with a warning and reports edit success; precommit disk-full remains primary rather than masked by secondary cleanup denial. Ruff PASS and full suite 473 PASS."
       ]
     },
     "clean_windows_package": {
-      "status": "PASS",
+      "status": "PENDING",
       "evidence": [
-        "2026-12-06 PyInstaller build and run of 1478b47 on the owner's Windows PC",
-        "tools/check_package.py clean-import check PASS on Linux; release.yml rebuilds on windows-latest and refuses to publish unless the frozen --self-test passes"
+        "2026-12-30 corrected candidate tools/check_package.py: source archive manifest checksums, extracted imports, bundled shaders and catalog passed on Windows 3.12. Frozen Windows executable self-test still pending.",
+        "Clean portable source archive check above is from preceding candidate 6b74bb2; exact final package/frozen CI remains required."
       ]
     },
     "se2_single_grid_open_save_reopen": {
@@ -57,7 +56,10 @@
       ]
     }
   },
-  "blockers": [],
-  "approved": "2026-12-07: owner approved the v4.0.0 release with SE2 native export marked experimental",
+  "blockers": [
+    "Exact candidate current-base CI and recorded release owner acceptance required",
+    "Current candidate Windows frozen package and live app/3D acceptance required"
+  ],
+  "approved": "Not approved for v4.1.0. Do not publish until current evidence is independently reviewed.",
   "se2_native": "experimental"
 }
