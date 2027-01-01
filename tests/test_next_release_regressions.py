@@ -265,18 +265,17 @@ def test_native_windows_cache_lock_preserves_original(tmp_path):
     import os
     if os.name != "nt":
         pytest.skip("Windows sharing semantics")
-    import ctypes
-    from ctypes import wintypes
+    import ctypes.wintypes
     source = ship(tmp_path)
     cache = source / "bp.sbcB5"
     cache.write_bytes(b"native lock cache")
     original = digest(source / "bp.sbc")
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-    kernel.CreateFileW.restype = wintypes.HANDLE
-    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-    kernel.CloseHandle.restype = wintypes.BOOL
+    kernel.CreateFileW.argtypes = [ctypes.wintypes.LPCWSTR, ctypes.wintypes.DWORD, ctypes.wintypes.DWORD,
+        ctypes.c_void_p, ctypes.wintypes.DWORD, ctypes.wintypes.DWORD, ctypes.wintypes.HANDLE]
+    kernel.CreateFileW.restype = ctypes.wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+    kernel.CloseHandle.restype = ctypes.wintypes.BOOL
     # GENERIC_READ, FILE_SHARE_READ only: deny rename/delete while open.
     handle = kernel.CreateFileW(str(cache), 0x80000000, 1, None, 3, 0x80, None)
     assert handle != ctypes.c_void_p(-1).value
